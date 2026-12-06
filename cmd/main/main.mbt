@@ -1,0 +1,153 @@
+///|
+fn usage() -> String {
+  let text =
+    #|Usage:
+    #|  moonarchive_guard <archive.zip> [options]
+    #|
+    #|Options:
+    #|  --json                  Emit stable JSON instead of text
+    #|  --max-entries <n>       Maximum number of entries
+    #|  --max-size <bytes>      Maximum aggregate uncompressed bytes
+    #|  --max-ratio <ratio>     Maximum per-entry compression ratio
+    #|  --allow-symlinks        Allow symlink metadata
+    #|  --reject-nested         Treat nested archives as blocking
+    #|  --strict                Treat warnings as a failing result
+    #|  --help                  Show this help
+  text
+}
+
+///|
+#cfg(target="native")
+extern "c" fn native_exit(code : Int) = "exit"
+
+///|
+#cfg(target="native")
+fn exit_process(code : Int) -> Unit {
+  native_exit(code)
+}
+
+///|
+#cfg(not(target="native"))
+fn exit_process(code : Int) -> Unit {
+  ignore(code)
+}
+
+///|
+fn parse_int_arg(value : String) -> Int? {
+  Some(@string.parse_int(value)) catch {
+    _ => None
+  }
+}
+
+///|
+fn parse_int64_arg(value : String) -> Int64? {
+  Some(@string.parse_int64(value)) catch {
+    _ => None
+  }
+}
+
+///|
+fn parse_percent_arg(value : String) -> Double? {
+  Some(@string.parse_double(value)) catch {
+    _ => None
+  }
+}
+
+///|
+fn main {
+  let args = @env.args()
+  if args.length() < 2 {
+    println(usage())
+    return
+  }
+  let mut path = ""
+  let mut json = false
+  let mut strict = false
+  let mut limits = @guard.Limits::default()
+  let mut index = 1
+  while index < args.length() {
+    let arg = args[index]
+    if arg == "--help" || arg == "-h" {
+      println(usage())
+      return
+    } else if arg == "--json" {
+      json = true
+      index = index + 1
+    } else if arg == "--allow-symlinks" {
+      limits = { ..limits, allow_symlinks: true }
+      index = index + 1
+    } else if arg == "--reject-nested" {
+      limits = { ..limits, reject_nested_archives: true }
+      index = index + 1
+    } else if arg == "--strict" {
+      strict = true
+      index = index + 1
+    } else if arg == "--max-entries" && index + 1 < args.length() {
+      match parse_int_arg(args[index + 1]) {
+        Some(value) if value > 0 => limits = {
+          ..limits,
+          max_entries: value,
+        }
+        _ => {
+          println("Invalid --max-entries value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if arg == "--max-size" && index + 1 < args.length() {
+      match parse_int64_arg(args[index + 1]) {
+        Some(value) if value > 0L => limits = {
+          ..limits,
+          max_uncompressed_bytes: value,
+        }
+        _ => {
+          println("Invalid --max-size value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if arg == "--max-ratio" && index + 1 < args.length() {
+      match parse_percent_arg(args[index + 1]) {
+        Some(value) if value > 0.0 => limits = {
+          ..limits,
+          max_compression_ratio: value,
+        }
+        _ => {
+          println("Invalid --max-ratio value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if path == "" {
+      path = arg
+      index = index + 1
+    } else {
+      println("Unexpected argument: " + arg)
+      return
+    }
+  }
+  if path == "" {
+    println(usage())
+    return
+  }
+  let data = @fs.read_file_to_bytes(path) catch {
+    error => {
+      let message = match error {
+        IOError(text) => text
+      }
+      println("Cannot read archive: " + message)
+      return
+    }
+  }
+  let report = @guard.inspect_zip(data, limits~)
+  if json {
+    println(report.to_json())
+  } else {
+    println(report.to_text())
+  }
+  if !report.is_safe() {
+    exit_process(2)
+  } else if strict && report.warning_count() > 0 {
+    exit_process(3)
+  }
+}

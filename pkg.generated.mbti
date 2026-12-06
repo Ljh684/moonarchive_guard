@@ -1,0 +1,67 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Ljh684/moonarchive_guard"
+
+// Values
+pub fn inspect_zip(Bytes, limits? : Limits) -> Report
+
+// Errors
+
+// Types and methods
+pub(all) struct Entry {
+  name : String
+  normalized_path : String
+  compressed_size : Int64
+  uncompressed_size : Int64
+  compression_method : Int
+  flags : Int
+  unix_mode : Int
+  is_directory : Bool
+  is_symlink : Bool
+  local_header_offset : Int64
+}
+
+pub(all) struct Finding {
+  code : String
+  severity : Severity
+  path : String
+  detail : String
+}
+
+pub(all) struct Limits {
+  max_entries : Int
+  max_entry_bytes : Int64
+  max_uncompressed_bytes : Int64
+  max_compression_ratio : Double
+  max_path_length : Int
+  max_depth : Int
+  allow_symlinks : Bool
+  allow_encrypted_entries : Bool
+  reject_nested_archives : Bool
+}
+pub fn Limits::default() -> Self
+
+pub(all) struct Report {
+  format : String
+  entry_count : Int
+  total_compressed_bytes : Int64
+  total_uncompressed_bytes : Int64
+  entries : Array[Entry]
+  findings : Array[Finding]
+  extraction_plan : Array[String]
+}
+pub fn Report::blocking_count(Self) -> Int
+pub fn Report::is_safe(Self) -> Bool
+pub fn Report::to_json(Self) -> String
+pub fn Report::to_text(Self) -> String
+pub fn Report::warning_count(Self) -> Int
+
+pub(all) enum Severity {
+  Info
+  Warning
+  Blocking
+}
+pub fn Severity::label(Self) -> String
+
+// Type aliases
+
+// Traits
