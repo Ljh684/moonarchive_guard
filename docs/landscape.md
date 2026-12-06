@@ -11,7 +11,7 @@
 | `moonbitstack/moonzip` | 压缩、解压、归档格式支持 | 负责“怎么解开”；本项目负责“是否允许解开” |
 | `moonbit-community/zipc` | 内存 ZIP 与 Deflate | 数据编解码；本项目不解压 payload |
 | `bobzhang/zipc` | ZIP/Deflate | 同上 |
-| `bobzhang/tar` | TAR 读写与流式处理 | 格式实现；本项目后续会提供 TAR 预检 |
+| `bobzhang/tar` | TAR 读写与流式处理 | 格式实现；本项目提供独立的 TAR 安全预检 |
 | `bikallem/compress` | 多种压缩算法 | 编解码；本项目只读取元数据和预算 |
 
 ## 本次检索的空白

@@ -197,3 +197,46 @@ fn check_nested_and_executable(
     )
   }
 }
+
+///|
+fn register_normalized_path(
+  original : String,
+  normalized : String,
+  exact_paths : Map[String, String],
+  folded_paths : Map[String, String],
+  findings : Array[Finding]
+) -> Unit {
+  if normalized == "" {
+    return
+  }
+  match exact_paths.get(normalized) {
+    Some(previous) => findings.push(
+      finding(
+        "DUPLICATE_PATH",
+        Blocking,
+        normalized,
+        "Path duplicates another entry named " + previous + ".",
+      ),
+    )
+    None => exact_paths.set(normalized, original)
+  }
+  let key = if suffix(normalized, "/") {
+    match normalized.get_view(start=0, end=normalized.length() - 1) {
+      Some(value) => value.to_lower().to_owned()
+      None => normalized.to_lower()
+    }
+  } else {
+    normalized.to_lower()
+  }
+  match folded_paths.get(key) {
+    Some(previous) => findings.push(
+      finding(
+        "CASE_COLLISION",
+        Blocking,
+        normalized,
+        "Path collides after case folding with " + previous + ".",
+      ),
+    )
+    None => folded_paths.set(key, original)
+  }
+}

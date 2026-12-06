@@ -19,7 +19,7 @@ repository = "https://github.com/Ljh684/moonarchive_guard"
 
 license = "Apache-2.0"
 
-keywords = ["archive", "zip", "security", "zip-bomb", "path-traversal"]
+keywords = ["archive", "zip", "tar", "security", "zip-bomb", "path-traversal"]
 
 preferred_target = "native"
 

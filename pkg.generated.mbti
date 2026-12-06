@@ -2,6 +2,10 @@
 package "Ljh684/moonarchive_guard"
 
 // Values
+pub fn inspect_archive(Bytes, limits? : Limits) -> Report
+
+pub fn inspect_tar(Bytes, limits? : Limits) -> Report
+
 pub fn inspect_zip(Bytes, limits? : Limits) -> Report
 
 // Errors
@@ -17,6 +21,8 @@ pub(all) struct Entry {
   unix_mode : Int
   is_directory : Bool
   is_symlink : Bool
+  kind : String
+  link_target : String
   local_header_offset : Int64
 }
 
@@ -35,6 +41,7 @@ pub(all) struct Limits {
   max_path_length : Int
   max_depth : Int
   allow_symlinks : Bool
+  allow_hardlinks : Bool
   allow_encrypted_entries : Bool
   reject_nested_archives : Bool
 }

@@ -99,18 +99,6 @@ fn check_entry_limits(
 }
 
 ///|
-fn collision_key(path : String) -> String {
-  if suffix(path, "/") {
-    match path.get_view(start=0, end=path.length() - 1) {
-      Some(value) => value.to_lower().to_owned()
-      None => path.to_lower()
-    }
-  } else {
-    path.to_lower()
-  }
-}
-
-///|
 fn validate_local_header(
   data : Bytes,
   entry : Entry,
@@ -322,6 +310,14 @@ fn inspect_zip_entry(
     unix_mode,
     is_directory,
     is_symlink,
+    kind: if is_symlink {
+      "symlink"
+    } else if is_directory {
+      "directory"
+    } else {
+      "file"
+    },
+    link_target: "",
     local_header_offset,
   }
   validate_local_header(data, entry, findings)
@@ -378,31 +374,13 @@ pub fn inspect_zip(data : Bytes, limits? : Limits = Limits::default()) -> Report
       Some(value) => value
       None => return malformed("Malformed ZIP central-directory entry.")
     }
-    if entry.normalized_path != "" {
-      match exact_paths.get(entry.normalized_path) {
-        Some(previous) => findings.push(
-          finding(
-            "DUPLICATE_PATH",
-            Blocking,
-            entry.normalized_path,
-            "Path duplicates another entry named " + previous + ".",
-          ),
-        )
-        None => exact_paths.set(entry.normalized_path, entry.name)
-      }
-      let key = collision_key(entry.normalized_path)
-      match folded_paths.get(key) {
-        Some(previous) => findings.push(
-          finding(
-            "CASE_COLLISION",
-            Blocking,
-            entry.normalized_path,
-            "Path collides after case folding with " + previous + ".",
-          ),
-        )
-        None => folded_paths.set(key, entry.name)
-      }
-    }
+    register_normalized_path(
+      entry.name,
+      entry.normalized_path,
+      exact_paths,
+      folded_paths,
+      findings,
+    )
     total_compressed = total_compressed + entry.compressed_size
     total_uncompressed = total_uncompressed + entry.uncompressed_size
     entries.push(entry)

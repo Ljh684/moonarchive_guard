@@ -2,7 +2,7 @@
 fn usage() -> String {
   let text =
     #|Usage:
-    #|  moonarchive_guard <archive.zip> [options]
+    #|  moonarchive_guard <archive.zip|archive.tar> [options]
     #|
     #|Options:
     #|  --json                  Emit stable JSON instead of text
@@ -139,7 +139,7 @@ fn main {
       return
     }
   }
-  let report = @guard.inspect_zip(data, limits~)
+  let report = @guard.inspect_archive(data, limits~)
   if json {
     println(report.to_json())
   } else {

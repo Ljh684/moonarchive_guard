@@ -3,8 +3,8 @@
 **在解压之前，先判断这个压缩包是否值得信任。**
 
 MoonArchive Guard 是一个纯 MoonBit 编写的归档安全检查与资源预算引擎。它不重复实现
-ZIP 解压，而是补上解压器普遍缺少的前置闸门：读取归档元数据，检查路径逃逸、符号链接、
-重复路径、ZIP 炸弹、ZIP 头歧义和嵌套归档，并输出可审计的放行计划。
+归档解压，而是补上解压器普遍缺少的前置闸门：读取 ZIP/TAR 元数据，检查路径逃逸、
+符号链接、重复路径、ZIP 炸弹、头部歧义和嵌套归档，并输出可审计的放行计划。
 
 ## 为什么做这个项目
 
@@ -12,7 +12,7 @@ ZIP 解压，而是补上解压器普遍缺少的前置闸门：读取归档元�
 
 - `../../etc/passwd` 会写出目标目录；
 - 符号链接可能把后续文件写到目录之外；
-- 很小的 ZIP 可以声明巨大的未压缩内容；
+- 很小的 ZIP 或 TAR 头可以声明巨大的内容；
 - 中央目录与本地文件头可以被构造成不同的文件名或方法；
 - 大小写不同、Unicode 近似或重复路径会在不同平台上互相覆盖；
 - 嵌套压缩包会绕过只看外层大小的限制。
@@ -27,8 +27,10 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 ## 当前能力
 
 - 解析 ZIP 中央目录和本地文件头，拒绝两者不一致的条目；
+- 解析 USTAR、PAX path/linkpath 和 GNU longname/longlink；
+- 校验 TAR 头校验和、payload 边界和结束标记；
 - 阻止绝对路径、Windows 盘符、反斜杠、NUL 和 `..` 路径穿越；
-- 阻止未授权的符号链接、特殊文件和加密条目；
+- 阻止未授权的符号链接、硬链接、特殊文件和加密条目；
 - 检测重复路径及大小写折叠冲突；
 - 校验单条目大小、总解压大小、条目数、路径长度、路径深度和压缩比；
 - 校验本地文件名、压缩方法和 payload 范围；
@@ -36,7 +38,7 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 输出确定性的文本或 JSON 报告，以及归一化后的提取计划；
 - Native、JavaScript 和 Wasm-GC 后端均可编译，核心库不执行 I/O。
 
-ZIP64 和 TAR 目前会被明确拒绝或列入路线图，不会被静默放行。
+ZIP64、全局 PAX 头和压缩 TAR 目前会被明确拒绝，不会被静默放行。
 
 ## 快速使用
 
@@ -49,7 +51,7 @@ moon add Ljh684/moonarchive_guard
 库调用：
 
 ```moonbit
-let report = @moonarchive_guard.inspect_zip(data)
+let report = @moonarchive_guard.inspect_archive(data)
 if not(report.is_safe()) {
   println(report.to_text())
   abort("archive blocked")
@@ -64,6 +66,7 @@ CLI：
 
 ```bash
 moon run cmd/main --target native -- archive.zip
+moon run cmd/main --target native -- archive.tar
 moon run cmd/main --target native -- archive.zip --json
 moon run cmd/main --target native -- archive.zip --max-size 104857600
 moon run cmd/main --target native -- archive.zip --max-ratio 80 --strict
@@ -96,6 +99,7 @@ moon run cmd/main --target native -- release.zip --json > archive-report.json
 | 最大路径长度 | 1,024 bytes |
 | 最大目录深度 | 32 |
 | 符号链接 | 阻断 |
+| 硬链接 | 阻断 |
 | 加密条目 | 阻断 |
 | 嵌套归档 | 警告 |
 
@@ -110,8 +114,9 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前测试覆盖：正常归档、路径穿越、绝对路径、反斜杠、重复路径、大小写冲突、
-压缩炸弹、聚合大小限制、符号链接、嵌套归档、条目数限制、中央/本地文件头不一致，
+当前共有 22 个测试，覆盖 ZIP/TAR 正常归档、PAX 路径与 size 策略、路径穿越、绝对路径、
+反斜杠、重复路径、大小写冲突、压缩炸弹、聚合大小限制、符号链接、硬链接、
+TAR 校验和与截断、特殊文件、嵌套归档、条目数限制、ZIP 中央/本地文件头不一致，
 以及 JSON 输出稳定性。
 
 ## 项目结构
@@ -119,9 +124,12 @@ moon test --target native --deny-warn
 ```text
 moonarchive_guard.mbt   公共类型、策略和报告
 zip_guard.mbt           ZIP 元数据解析与一致性校验
+tar_guard.mbt           TAR/PAX/GNU 元数据与安全校验
+archive_dispatch.mbt    ZIP/TAR 自动格式识别
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
 archive_guard_wbtest.mbt
+tar_guard_wbtest.mbt
 docs/proposal.zh-CN.md  黑客松申报书
 docs/landscape.md       选题去重与生态边界
 ```
@@ -131,16 +139,15 @@ docs/landscape.md       选题去重与生态边界
 - 不做病毒扫描；
 - 不声称能安全解码所有恶意文件；
 - 不负责执行解压；
-- 当前不处理 ZIP64、加密 ZIP 或 TAR；
+- 当前不处理 ZIP64、加密 ZIP、全局 PAX 或压缩 TAR；
 - 可执行文件检查只是风险提示，不是内容信任结论。
 
 ## 路线图
 
-1. 增加 TAR/PAX/GNU 元数据预检；
+1. 增加递归嵌套归档审计和全局解压预算；
 2. 支持 ZIP64，并保持相同的 fail-closed 语义；
-3. 增加递归嵌套归档审计和全局解压预算；
-4. 提供基于配置文件的策略与 SARIF/JSON 双输出；
-5. 发布正式的 safe extraction adapter。
+3. 提供基于配置文件的策略与 SARIF/JSON 双输出；
+4. 发布正式的 safe extraction adapter。
 
 ## 许可证
 

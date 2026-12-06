@@ -25,6 +25,7 @@ pub(all) struct Limits {
   max_path_length : Int
   max_depth : Int
   allow_symlinks : Bool
+  allow_hardlinks : Bool
   allow_encrypted_entries : Bool
   reject_nested_archives : Bool
 }
@@ -39,13 +40,14 @@ pub fn Limits::default() -> Limits {
     max_path_length: 1024,
     max_depth: 32,
     allow_symlinks: false,
+    allow_hardlinks: false,
     allow_encrypted_entries: false,
     reject_nested_archives: false,
   }
 }
 
 ///|
-/// Metadata read from one ZIP central-directory record.
+/// Normalized metadata for one ZIP or TAR entry.
 pub(all) struct Entry {
   name : String
   normalized_path : String
@@ -56,6 +58,8 @@ pub(all) struct Entry {
   unix_mode : Int
   is_directory : Bool
   is_symlink : Bool
+  kind : String
+  link_target : String
   local_header_offset : Int64
 }
 
@@ -179,6 +183,8 @@ pub fn Report::to_json(self : Report) -> String {
         ("compression_method", @json.to_json(entry.compression_method)),
         ("is_directory", @json.to_json(entry.is_directory)),
         ("is_symlink", @json.to_json(entry.is_symlink)),
+        ("kind", @json.to_json(entry.kind)),
+        ("link_target", @json.to_json(entry.link_target)),
         ("local_header_offset", @json.to_json(entry.local_header_offset)),
       ]) |> @json.to_json
     })
