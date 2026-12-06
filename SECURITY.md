@@ -20,3 +20,7 @@ Recursive audit opens only supported, non-blocked nested ZIP/TAR entries. It
 applies depth, archive-count, entry-count, and cumulative uncompressed-size
 limits before every decode. Compressed nested archives are rejected unless a
 separate bounded decompression layer is added.
+
+Content sniffing uses known file signatures rather than trusting extensions.
+Unknown files are opened only within the per-entry and total sniff budgets;
+oversized or exhausted sniff candidates produce explicit warnings.

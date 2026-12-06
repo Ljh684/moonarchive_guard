@@ -245,6 +245,51 @@ fn add_global_once(
 }
 
 ///|
+fn add_global_warning_once(
+  findings : Array[Finding],
+  flags : Array[Int],
+  index : Int,
+  code : String,
+  path : String,
+  detail : String
+) -> Unit {
+  if flags[index] == 0 {
+    findings.push(finding(code, Warning, path, detail))
+    flags[index] = 1
+  }
+}
+
+///|
+fn nested_kind_from_content(data : Bytes) -> NestedKind? {
+  match sniff_archive(data) {
+    SniffZip => Some(NestedZip)
+    SniffTar => Some(NestedTar)
+    SniffGzip | SniffBzip2 | SniffXz => Some(NestedCompressed)
+    SniffSevenZip | SniffRar => Some(NestedUnsupported)
+    SniffUnknown => None
+  }
+}
+
+///|
+fn push_blocked_nested(
+  nested : Array[NestedAudit],
+  path : String,
+  depth : Int,
+  format : String,
+  code : String,
+  detail : String
+) -> Unit {
+  nested.push({
+    path,
+    depth,
+    format,
+    entry_count: 0,
+    uncompressed_bytes: 0L,
+    findings: [finding(code, Blocking, path, detail)],
+  })
+}
+
+///|
 fn audit_children(
   data : Bytes,
   report : Report,
@@ -255,7 +300,8 @@ fn audit_children(
   global_findings : Array[Finding],
   flags : Array[Int],
   counters : Array[Int],
-  sizes : Array[Int64]
+  sizes : Array[Int64],
+  sniff_sizes : Array[Int64]
 ) -> Unit {
   if !report.is_safe() {
     if report.entries.any(entry => {
@@ -276,14 +322,76 @@ fn audit_children(
     return
   }
   for entry in report.entries {
-    let kind = match nested_kind(entry.normalized_path) {
-      Some(value) => value
-      None => continue
+    if entry.kind != "file" || entry.normalized_path == "" {
+      continue
+    }
+    let extension_hint = nested_kind(entry.normalized_path)
+    let explicit_archive_ext = match extension_hint {
+      Some(_) => true
+      None => false
+    }
+    if !explicit_archive_ext {
+      if entry.uncompressed_size > limits.max_sniff_entry_bytes {
+        add_global_warning_once(
+          global_findings,
+          flags,
+          5,
+          "NESTED_SNIFF_ENTRY_SKIPPED",
+          entry.normalized_path,
+          "File exceeds the content-sniff entry budget.",
+        )
+        continue
+      }
+      if sniff_sizes[0] + entry.uncompressed_size >
+        limits.max_total_sniff_bytes {
+        add_global_warning_once(
+          global_findings,
+          flags,
+          6,
+          "NESTED_SNIFF_BUDGET",
+          entry.normalized_path,
+          "Content-sniff byte budget is exhausted.",
+        )
+        continue
+      }
+      sniff_sizes[0] = sniff_sizes[0] + entry.uncompressed_size
     }
     let nested_path = if prefix == "" {
       entry.normalized_path
     } else {
       prefix + "!/" + entry.normalized_path
+    }
+    let child_data = match extract_nested_payload(data, report, entry) {
+      Some(value) => value
+      None => {
+        if explicit_archive_ext {
+          push_blocked_nested(
+            nested,
+            nested_path,
+            depth + 1,
+            "unknown",
+            "NESTED_EXTRACTION_FAILED",
+            "Candidate archive could not be decoded for audit.",
+          )
+        }
+        continue
+      }
+    }
+    let kind = match nested_kind_from_content(child_data) {
+      Some(value) => value
+      None => {
+        if explicit_archive_ext {
+          push_blocked_nested(
+            nested,
+            nested_path,
+            depth + 1,
+            "unknown",
+            "NESTED_CONTENT_NOT_ARCHIVE",
+            "Archive extension does not match recognizable archive content.",
+          )
+        }
+        continue
+      }
     }
     if depth + 1 > limits.max_nested_depth {
       add_global_once(
@@ -439,6 +547,7 @@ fn audit_children(
                   flags,
                   counters,
                   sizes,
+                  sniff_sizes,
                 )
               }
             }
@@ -480,9 +589,10 @@ pub fn audit_recursive(
   let root = without_nested_warning(inspect_archive(data, limits~))
   let nested : Array[NestedAudit] = []
   let global_findings : Array[Finding] = []
-  let flags : Array[Int] = [0, 0, 0, 0, 0]
+  let flags : Array[Int] = [0, 0, 0, 0, 0, 0, 0]
   let counters : Array[Int] = [root.entry_count, 0, 0]
   let sizes : Array[Int64] = [root.total_uncompressed_bytes]
+  let sniff_sizes : Array[Int64] = [0L]
   if counters[0] > limits.max_total_entries {
     add_global_once(
       global_findings,
@@ -514,6 +624,7 @@ pub fn audit_recursive(
     flags,
     counters,
     sizes,
+    sniff_sizes,
   )
   {
     root,

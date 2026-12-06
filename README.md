@@ -36,6 +36,8 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 校验单条目大小、总解压大小、条目数、路径长度、路径深度和压缩比；
 - 校验本地文件名、压缩方法和 payload 范围；
 - 对嵌套归档和可执行文件给出警告，可将嵌套归档设为强制阻断；
+- 根据文件签名识别 ZIP/TAR，不依赖扩展名；
+- 对无扩展名、错误扩展名和伪装的嵌套归档继续递归审计；
 - 递归审计安全 ZIP/TAR 内的 ZIP/TAR，并限制深度、数量、总条目和总解压量；
 - 递归模式下使用 `moonbit-community/flate` 做有界内存解压和 CRC 校验；
 - 输出确定性的文本或 JSON 报告，以及归一化后的提取计划；
@@ -73,6 +75,7 @@ moon run cmd/main --target native -- archive.zip
 moon run cmd/main --target native -- archive.tar
 moon run cmd/main --target native -- archive.zip --recursive
 moon run cmd/main --target native -- archive.tar --recursive --json
+moon run cmd/main --target native -- archive.zip --recursive --max-total-sniff 67108864
 moon run cmd/main --target native -- archive.zip --json
 moon run cmd/main --target native -- archive.zip --max-size 104857600
 moon run cmd/main --target native -- archive.zip --max-ratio 80 --strict
@@ -112,6 +115,8 @@ moon run cmd/main --target native -- release.zip --json > archive-report.json
 | 最大嵌套归档数 | 100 |
 | 全局最大条目数 | 50,000 |
 | 全局最大解压量 | 2 GiB |
+| 单文件内容嗅探上限 | 16 MiB |
+| 总内容嗅探上限 | 64 MiB |
 
 这些值不是安全常数。生产调用方应根据应用场景收紧限制。
 
@@ -124,7 +129,8 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前共有 36 个测试，覆盖 ZIP64、ZIP/TAR 正常归档、递归 ZIP/TAR 组合、嵌套深度与全局预算、
+当前共有 43 个测试，覆盖 ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
+递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
 反斜杠、重复路径、大小写冲突、压缩炸弹、聚合大小限制、符号链接、硬链接、
 TAR 校验和与截断、特殊文件、嵌套归档、条目数限制、ZIP 中央/本地文件头不一致，
@@ -154,14 +160,13 @@ docs/landscape.md       选题去重与生态边界
 - 不声称能安全解码所有恶意文件；
 - 不负责执行解压；
 - 当前不处理多磁盘/分卷 ZIP、加密 ZIP、全局 PAX、压缩 TAR 或压缩嵌套归档；
-- 递归识别依赖 `.zip`、`.jar`、`.war`、`.apk`、`.tar` 等扩展名；
+- 内容嗅探只识别已实现签名的 ZIP、TAR、gzip、7z、RAR、bzip2 和 xz；
 - 可执行文件检查只是风险提示，不是内容信任结论。
 
 ## 路线图
 
-1. 增加内容嗅探，识别扩展名缺失或伪装的嵌套归档；
-2. 提供基于配置文件的策略与 SARIF/JSON 双输出；
-3. 发布正式的 safe extraction adapter。
+1. 提供基于配置文件的策略与 SARIF/JSON 双输出；
+2. 发布正式的 safe extraction adapter。
 
 ## 许可证
 

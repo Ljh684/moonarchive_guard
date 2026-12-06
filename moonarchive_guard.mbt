@@ -32,6 +32,8 @@ pub(all) struct Limits {
   max_nested_archives : Int
   max_total_entries : Int
   max_total_uncompressed_bytes : Int64
+  max_sniff_entry_bytes : Int64
+  max_total_sniff_bytes : Int64
 }
 
 ///|
@@ -51,6 +53,8 @@ pub fn Limits::default() -> Limits {
     max_nested_archives: 100,
     max_total_entries: 50_000,
     max_total_uncompressed_bytes: 2L * 1024L * 1024L * 1024L,
+    max_sniff_entry_bytes: 16L * 1024L * 1024L,
+    max_total_sniff_bytes: 64L * 1024L * 1024L,
   }
 }
 

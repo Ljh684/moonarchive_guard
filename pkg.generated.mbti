@@ -4,6 +4,8 @@ package "Ljh684/moonarchive_guard"
 // Values
 pub fn audit_recursive(Bytes, limits? : Limits) -> RecursiveReport
 
+pub fn detect_archive_format(Bytes) -> String
+
 pub fn inspect_archive(Bytes, limits? : Limits) -> Report
 
 pub fn inspect_tar(Bytes, limits? : Limits) -> Report
@@ -51,6 +53,8 @@ pub(all) struct Limits {
   max_nested_archives : Int
   max_total_entries : Int
   max_total_uncompressed_bytes : Int64
+  max_sniff_entry_bytes : Int64
+  max_total_sniff_bytes : Int64
 }
 pub fn Limits::default() -> Self
 

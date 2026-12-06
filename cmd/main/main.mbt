@@ -16,6 +16,8 @@ fn usage() -> String {
     #|  --max-nested <n>        Maximum nested archive count
     #|  --max-total-entries <n> Global entry budget
     #|  --max-total-size <bytes> Global uncompressed byte budget
+    #|  --max-sniff-size <bytes> Per-file content-sniff budget
+    #|  --max-total-sniff <bytes> Total content-sniff byte budget
     #|  --strict                Treat warnings as a failing result
     #|  --help                  Show this help
   text
@@ -147,6 +149,30 @@ fn main {
         }
         _ => {
           println("Invalid --max-total-size value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if arg == "--max-sniff-size" && index + 1 < args.length() {
+      match parse_int64_arg(args[index + 1]) {
+        Some(value) if value > 0L => limits = {
+          ..limits,
+          max_sniff_entry_bytes: value,
+        }
+        _ => {
+          println("Invalid --max-sniff-size value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if arg == "--max-total-sniff" && index + 1 < args.length() {
+      match parse_int64_arg(args[index + 1]) {
+        Some(value) if value > 0L => limits = {
+          ..limits,
+          max_total_sniff_bytes: value,
+        }
+        _ => {
+          println("Invalid --max-total-sniff value.")
           return
         }
       }

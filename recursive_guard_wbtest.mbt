@@ -156,7 +156,7 @@ test "recursive archive-count budget blocks additional members" {
 
 ///|
 test "compressed nested archives fail closed without a decompressor" {
-  let outer = nested_zip_fixture([("inner.tar.gz", b"not-a-real-stream")])
+  let outer = nested_zip_fixture([("inner.tar.gz", b"\x1F\x8Bnot-a-real-stream")])
   let audit = audit_recursive(outer)
   assert_eq(audit.is_safe(), false)
   assert_eq(
@@ -172,4 +172,85 @@ test "successful recursion replaces the outer nested warning" {
   let audit = audit_recursive(outer)
   assert_eq(audit.root.findings.any(item => item.code == "NESTED_ARCHIVE"), false)
   assert_eq(audit.warning_count(), 0)
+}
+
+///|
+test "content sniff identifies ZIP and TAR without extension" {
+  let zip_data = nested_zip_fixture([("a.txt", b"a")])
+  let tar_data = tar_fixture([
+    { name: "a.txt", type_flag: 48, link_name: "", payload: b"a" },
+  ])
+  assert_eq(detect_archive_format(zip_data), "zip")
+  assert_eq(detect_archive_format(tar_data), "tar")
+  assert_eq(detect_archive_format(b"not an archive"), "unknown")
+}
+
+///|
+test "extensionless ZIP inside ZIP is audited" {
+  let inner = nested_zip_fixture([("safe.txt", b"safe")])
+  let outer = nested_zip_fixture([("payload.bin", inner)])
+  let audit = audit_recursive(outer)
+  assert_eq(audit.is_safe(), true)
+  assert_eq(audit.nested_archive_count, 1)
+  assert_eq(audit.nested[0].path, "payload.bin")
+  assert_eq(audit.nested[0].format, "zip")
+}
+
+///|
+test "misleading text extension does not hide a nested ZIP" {
+  let inner = nested_zip_fixture([("../../escape.txt", b"escape")])
+  let outer = nested_zip_fixture([("notes.txt", inner)])
+  let audit = audit_recursive(outer)
+  assert_eq(audit.is_safe(), false)
+  assert_eq(audit.nested[0].format, "zip")
+  assert_eq(
+    audit.nested[0].findings.any(item => item.code == "PATH_TRAVERSAL"),
+    true,
+  )
+}
+
+///|
+test "extensionless TAR inside TAR is audited" {
+  let inner_tar = tar_fixture([
+    { name: "safe.txt", type_flag: 48, link_name: "", payload: b"safe" },
+  ])
+  let outer = tar_fixture([
+    { name: "payload.bin", type_flag: 48, link_name: "", payload: inner_tar },
+  ])
+  let audit = audit_recursive(outer)
+  assert_eq(audit.is_safe(), true)
+  assert_eq(audit.nested[0].format, "tar")
+}
+
+///|
+test "archive extension with non-archive content fails closed" {
+  let outer = nested_zip_fixture([("fake.zip", b"plain text")])
+  let audit = audit_recursive(outer)
+  assert_eq(audit.is_safe(), false)
+  assert_eq(
+    audit.nested[0].findings.any(item => item.code == "NESTED_CONTENT_NOT_ARCHIVE"),
+    true,
+  )
+}
+
+///|
+test "content sniff entry budget emits a warning" {
+  let outer = nested_zip_fixture([("large.bin", Bytes::repeat(b"x", 64))])
+  let audit = audit_recursive(
+    outer,
+    limits={ ..Limits::default(), max_sniff_entry_bytes: 8L },
+  )
+  assert_eq(audit.is_safe(), true)
+  assert_eq(has_global(audit, "NESTED_SNIFF_ENTRY_SKIPPED"), true)
+}
+
+///|
+test "content sniff total budget emits a warning" {
+  let outer = nested_zip_fixture([("large.bin", Bytes::repeat(b"x", 64))])
+  let audit = audit_recursive(
+    outer,
+    limits={ ..Limits::default(), max_total_sniff_bytes: 8L },
+  )
+  assert_eq(audit.is_safe(), true)
+  assert_eq(has_global(audit, "NESTED_SNIFF_BUDGET"), true)
 }
