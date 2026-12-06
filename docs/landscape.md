@@ -9,7 +9,7 @@
 | 项目 | 负责范围 | 与 MoonArchive Guard 的边界 |
 |---|---|---|
 | `moonbitstack/moonzip` | 压缩、解压、归档格式支持 | 负责“怎么解开”；本项目负责“是否允许解开” |
-| `moonbit-community/zipc` | 内存 ZIP 与 Deflate | 数据编解码；本项目不解压 payload |
+| `moonbit-community/zipc` | 内存 ZIP 与 Deflate | 数据编解码；本项目仅在递归模式用它解压受限内层 |
 | `bobzhang/zipc` | ZIP/Deflate | 同上 |
 | `bobzhang/tar` | TAR 读写与流式处理 | 格式实现；本项目提供独立的 TAR 安全预检 |
 | `bikallem/compress` | 多种压缩算法 | 编解码；本项目只读取元数据和预算 |
@@ -37,3 +37,6 @@ MoonArchive Guard 不捆绑解压能力，也不把自身定位成“安全解�
 - extraction_plan：只包含已归一化、未触发阻断规则的路径。
 
 这种边界让项目可以与已有 ZIP/TAR 库组合，而不是替代它们。
+
+递归审计模式只使用 `zipc` 作为受限的内层 ZIP 解码器；所有准入决策、深度控制、
+路径规则和全局预算仍由 MoonArchive Guard 负责。

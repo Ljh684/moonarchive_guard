@@ -15,3 +15,8 @@ Unknown or unsupported archive structures must fail closed. ZIP64, encrypted
 entries, global PAX metadata, compressed TAR, malformed headers, and
 inconsistent central/local ZIP metadata are currently treated as blocking
 conditions.
+
+Recursive audit opens only supported, non-blocked nested ZIP/TAR entries. It
+applies depth, archive-count, entry-count, and cumulative uncompressed-size
+limits before every decode. Compressed nested archives are rejected unless a
+separate bounded decompression layer is added.

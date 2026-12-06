@@ -2,6 +2,8 @@
 package "Ljh684/moonarchive_guard"
 
 // Values
+pub fn audit_recursive(Bytes, limits? : Limits) -> RecursiveReport
+
 pub fn inspect_archive(Bytes, limits? : Limits) -> Report
 
 pub fn inspect_tar(Bytes, limits? : Limits) -> Report
@@ -44,8 +46,37 @@ pub(all) struct Limits {
   allow_hardlinks : Bool
   allow_encrypted_entries : Bool
   reject_nested_archives : Bool
+  max_nested_depth : Int
+  max_nested_archives : Int
+  max_total_entries : Int
+  max_total_uncompressed_bytes : Int64
 }
 pub fn Limits::default() -> Self
+
+pub(all) struct NestedAudit {
+  path : String
+  depth : Int
+  format : String
+  entry_count : Int
+  uncompressed_bytes : Int64
+  findings : Array[Finding]
+}
+pub fn NestedAudit::is_safe(Self) -> Bool
+
+pub(all) struct RecursiveReport {
+  root : Report
+  nested : Array[NestedAudit]
+  total_entries : Int
+  total_uncompressed_bytes : Int64
+  nested_archive_count : Int
+  max_depth : Int
+  global_findings : Array[Finding]
+}
+pub fn RecursiveReport::blocking_count(Self) -> Int
+pub fn RecursiveReport::is_safe(Self) -> Bool
+pub fn RecursiveReport::to_json(Self) -> String
+pub fn RecursiveReport::to_text(Self) -> String
+pub fn RecursiveReport::warning_count(Self) -> Int
 
 pub(all) struct Report {
   format : String

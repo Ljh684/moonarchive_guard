@@ -28,6 +28,10 @@ pub(all) struct Limits {
   allow_hardlinks : Bool
   allow_encrypted_entries : Bool
   reject_nested_archives : Bool
+  max_nested_depth : Int
+  max_nested_archives : Int
+  max_total_entries : Int
+  max_total_uncompressed_bytes : Int64
 }
 
 ///|
@@ -43,6 +47,10 @@ pub fn Limits::default() -> Limits {
     allow_hardlinks: false,
     allow_encrypted_entries: false,
     reject_nested_archives: false,
+    max_nested_depth: 3,
+    max_nested_archives: 100,
+    max_total_entries: 50_000,
+    max_total_uncompressed_bytes: 2L * 1024L * 1024L * 1024L,
   }
 }
 
@@ -163,6 +171,11 @@ pub fn Report::to_text(self : Report) -> String {
 ///|
 /// Return a stable JSON document for CI, bots, and audit records.
 pub fn Report::to_json(self : Report) -> String {
+  self.json_value().stringify(indent=2)
+}
+
+///|
+fn Report::json_value(self : Report) -> Json {
   let findings : Json = self.findings
     .map(item => {
       Map([
@@ -189,7 +202,7 @@ pub fn Report::to_json(self : Report) -> String {
       ]) |> @json.to_json
     })
     |> @json.to_json
-  let object : Json = Map([
+  Map([
     ("safe", @json.to_json(self.is_safe())),
     ("format", @json.to_json(self.format)),
     ("entry_count", @json.to_json(self.entry_count)),
@@ -201,5 +214,4 @@ pub fn Report::to_json(self : Report) -> String {
     ("findings", findings),
     ("extraction_plan", @json.to_json(self.extraction_plan)),
   ]) |> @json.to_json
-  object.stringify(indent=2)
 }

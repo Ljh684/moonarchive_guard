@@ -3,7 +3,7 @@ struct TarFixtureEntry {
   name : String
   type_flag : Int
   link_name : String
-  payload : String
+  payload : Bytes
 }
 
 ///|
@@ -44,7 +44,7 @@ fn tar_fixture(entries : Array[TarFixtureEntry]) -> Bytes {
     tar_write_octal(header, 100, 8, 0x81A4L)
     tar_write_octal(header, 108, 8, 0L)
     tar_write_octal(header, 116, 8, 0L)
-    let payload = @utf8.encode(item.payload)
+    let payload = item.payload
     tar_write_octal(header, 124, 12, payload.length().to_int64())
     tar_write_octal(header, 136, 12, 0L)
     for index in 148..<156 {
@@ -98,13 +98,13 @@ test "safe TAR gets a canonical extraction plan" {
         name: "README.md",
         type_flag: 48,
         link_name: "",
-        payload: "# MoonArchive\n",
+        payload: @utf8.encode("# MoonArchive\n"),
       },
       {
         name: "src/",
         type_flag: 53,
         link_name: "",
-        payload: "",
+        payload: b"",
       },
     ]),
   )
@@ -127,13 +127,13 @@ test "PAX path overrides the short USTAR name" {
         name: "PaxHeader",
         type_flag: 120,
         link_name: "",
-        payload: pax_path_record(long_name),
+        payload: @utf8.encode(pax_path_record(long_name)),
       },
       {
         name: "README.md",
         type_flag: 48,
         link_name: "",
-        payload: "hello\n",
+        payload: @utf8.encode("hello\n"),
       },
     ]),
   )
@@ -150,13 +150,13 @@ test "PAX size overrides fail closed" {
         name: "PaxHeader",
         type_flag: 120,
         link_name: "",
-        payload: pax_record("size", "999999"),
+        payload: @utf8.encode(pax_record("size", "999999")),
       },
       {
         name: "payload.bin",
         type_flag: 48,
         link_name: "",
-        payload: "",
+        payload: b"",
       },
     ]),
   )
@@ -172,7 +172,7 @@ test "TAR traversal is blocking" {
         name: "../../escape.txt",
         type_flag: 48,
         link_name: "",
-        payload: "escape\n",
+        payload: @utf8.encode("escape\n"),
       },
     ]),
   )
@@ -188,7 +188,7 @@ test "TAR symlinks are blocked and targets are inspected" {
         name: "outside",
         type_flag: 50,
         link_name: "../secret",
-        payload: "",
+        payload: b"",
       },
     ]),
   )
@@ -204,7 +204,7 @@ test "TAR hardlinks require an explicit policy" {
       name: "copy.txt",
       type_flag: 49,
       link_name: "original.txt",
-      payload: "",
+      payload: b"",
     },
   ])
   assert_eq(inspect_tar(data).is_safe(), false)
@@ -222,7 +222,7 @@ test "TAR checksum corruption fails closed" {
       name: "ok.txt",
       type_flag: 48,
       link_name: "",
-      payload: "ok",
+      payload: @utf8.encode("ok"),
     },
   ])
   let bytes = data.to_fixedarray()
@@ -240,7 +240,7 @@ test "TAR truncated payload is blocking" {
         name: "short.txt",
         type_flag: 48,
         link_name: "",
-        payload: "x".repeat(1000),
+        payload: @utf8.encode("x".repeat(1000)),
       },
     ])[0:1200].to_owned(),
   )
@@ -256,7 +256,7 @@ test "TAR special files are blocking" {
         name: "console",
         type_flag: 51,
         link_name: "",
-        payload: "",
+        payload: b"",
       },
     ]),
   )
@@ -283,7 +283,7 @@ test "archive dispatch recognizes ZIP and TAR" {
         name: "a.txt",
         type_flag: 48,
         link_name: "",
-        payload: "a",
+        payload: @utf8.encode("a"),
       },
     ]),
   )

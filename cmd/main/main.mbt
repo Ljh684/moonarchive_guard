@@ -11,6 +11,11 @@ fn usage() -> String {
     #|  --max-ratio <ratio>     Maximum per-entry compression ratio
     #|  --allow-symlinks        Allow symlink metadata
     #|  --reject-nested         Treat nested archives as blocking
+    #|  --recursive             Audit supported nested ZIP/TAR archives
+    #|  --max-depth <n>         Maximum nested archive depth
+    #|  --max-nested <n>        Maximum nested archive count
+    #|  --max-total-entries <n> Global entry budget
+    #|  --max-total-size <bytes> Global uncompressed byte budget
     #|  --strict                Treat warnings as a failing result
     #|  --help                  Show this help
   text
@@ -63,6 +68,7 @@ fn main {
   let mut path = ""
   let mut json = false
   let mut strict = false
+  let mut recursive = false
   let mut limits = @guard.Limits::default()
   let mut index = 1
   while index < args.length() {
@@ -79,6 +85,9 @@ fn main {
     } else if arg == "--reject-nested" {
       limits = { ..limits, reject_nested_archives: true }
       index = index + 1
+    } else if arg == "--recursive" {
+      recursive = true
+      index = index + 1
     } else if arg == "--strict" {
       strict = true
       index = index + 1
@@ -90,6 +99,54 @@ fn main {
         }
         _ => {
           println("Invalid --max-entries value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if arg == "--max-depth" && index + 1 < args.length() {
+      match parse_int_arg(args[index + 1]) {
+        Some(value) if value > 0 => limits = {
+          ..limits,
+          max_nested_depth: value,
+        }
+        _ => {
+          println("Invalid --max-depth value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if arg == "--max-nested" && index + 1 < args.length() {
+      match parse_int_arg(args[index + 1]) {
+        Some(value) if value > 0 => limits = {
+          ..limits,
+          max_nested_archives: value,
+        }
+        _ => {
+          println("Invalid --max-nested value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if arg == "--max-total-entries" && index + 1 < args.length() {
+      match parse_int_arg(args[index + 1]) {
+        Some(value) if value > 0 => limits = {
+          ..limits,
+          max_total_entries: value,
+        }
+        _ => {
+          println("Invalid --max-total-entries value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if arg == "--max-total-size" && index + 1 < args.length() {
+      match parse_int64_arg(args[index + 1]) {
+        Some(value) if value > 0L => limits = {
+          ..limits,
+          max_total_uncompressed_bytes: value,
+        }
+        _ => {
+          println("Invalid --max-total-size value.")
           return
         }
       }
@@ -139,15 +196,21 @@ fn main {
       return
     }
   }
-  let report = @guard.inspect_archive(data, limits~)
-  if json {
-    println(report.to_json())
+  if recursive {
+    let audit = @guard.audit_recursive(data, limits~)
+    println(if json { audit.to_json() } else { audit.to_text() })
+    if !audit.is_safe() {
+      exit_process(2)
+    } else if strict && audit.warning_count() > 0 {
+      exit_process(3)
+    }
   } else {
-    println(report.to_text())
-  }
-  if !report.is_safe() {
-    exit_process(2)
-  } else if strict && report.warning_count() > 0 {
-    exit_process(3)
+    let report = @guard.inspect_archive(data, limits~)
+    println(if json { report.to_json() } else { report.to_text() })
+    if !report.is_safe() {
+      exit_process(2)
+    } else if strict && report.warning_count() > 0 {
+      exit_process(3)
+    }
   }
 }

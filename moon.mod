@@ -27,4 +27,5 @@ description = "Preflight security and resource limits for archives before extrac
 
 import {
   "moonbitlang/x@0.5.5",
+  "moonbit-community/zipc@0.2.2",
 }

@@ -15,11 +15,7 @@ fn unknown_archive(detail : String) -> Report {
 
 ///|
 fn looks_like_zip(data : Bytes) -> Bool {
-  if data.length() >= 4 && data[0] == b'P' && data[1] == b'K' {
-    true
-  } else {
-    find_eocd(data) != None
-  }
+  data.length() >= 4 && data[0] == b'P' && data[1] == b'K'
 }
 
 ///|
