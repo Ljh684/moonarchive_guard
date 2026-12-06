@@ -162,37 +162,38 @@ pub fn Report::to_json(self : Report) -> String {
   let findings : Json = self.findings
     .map(item => {
       Map([
-        ("code", item.code.to_json()),
-        ("severity", item.severity.label().to_json()),
-        ("path", item.path.to_json()),
-        ("detail", item.detail.to_json()),
-      ]).to_json()
+        ("code", @json.to_json(item.code)),
+        ("severity", @json.to_json(item.severity.label())),
+        ("path", @json.to_json(item.path)),
+        ("detail", @json.to_json(item.detail)),
+      ]) |> @json.to_json
     })
-    .to_json()
+    |> @json.to_json
   let entries : Json = self.entries
     .map(entry => {
       Map([
-        ("name", entry.name.to_json()),
-        ("normalized_path", entry.normalized_path.to_json()),
-        ("compressed_size", entry.compressed_size.to_json()),
-        ("uncompressed_size", entry.uncompressed_size.to_json()),
-        ("compression_method", entry.compression_method.to_json()),
-        ("is_directory", entry.is_directory.to_json()),
-        ("is_symlink", entry.is_symlink.to_json()),
-        ("local_header_offset", entry.local_header_offset.to_json()),
-      ]).to_json()
+        ("name", @json.to_json(entry.name)),
+        ("normalized_path", @json.to_json(entry.normalized_path)),
+        ("compressed_size", @json.to_json(entry.compressed_size)),
+        ("uncompressed_size", @json.to_json(entry.uncompressed_size)),
+        ("compression_method", @json.to_json(entry.compression_method)),
+        ("is_directory", @json.to_json(entry.is_directory)),
+        ("is_symlink", @json.to_json(entry.is_symlink)),
+        ("local_header_offset", @json.to_json(entry.local_header_offset)),
+      ]) |> @json.to_json
     })
-    .to_json()
-  Map([
-    ("safe", self.is_safe().to_json()),
-    ("format", self.format.to_json()),
-    ("entry_count", self.entry_count.to_json()),
-    ("total_compressed_bytes", self.total_compressed_bytes.to_json()),
-    ("total_uncompressed_bytes", self.total_uncompressed_bytes.to_json()),
-    ("blocking_count", self.blocking_count().to_json()),
-    ("warning_count", self.warning_count().to_json()),
+    |> @json.to_json
+  let object : Json = Map([
+    ("safe", @json.to_json(self.is_safe())),
+    ("format", @json.to_json(self.format)),
+    ("entry_count", @json.to_json(self.entry_count)),
+    ("total_compressed_bytes", @json.to_json(self.total_compressed_bytes)),
+    ("total_uncompressed_bytes", @json.to_json(self.total_uncompressed_bytes)),
+    ("blocking_count", @json.to_json(self.blocking_count())),
+    ("warning_count", @json.to_json(self.warning_count())),
     ("entries", entries),
     ("findings", findings),
-    ("extraction_plan", self.extraction_plan.to_json()),
-  ]).to_json().stringify(indent=2)
+    ("extraction_plan", @json.to_json(self.extraction_plan)),
+  ]) |> @json.to_json
+  object.stringify(indent=2)
 }
