@@ -529,6 +529,7 @@ pub fn inspect_tar(data : Bytes, limits? : Limits = Limits::default()) -> Report
       compression_method: 0,
       flags: 0,
       unix_mode: 0,
+      crc32: 0L,
       is_directory,
       is_symlink,
       kind: tar_kind(type_flag),

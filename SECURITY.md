@@ -11,8 +11,8 @@ public issue with a working exploit. Include:
 - the expected finding;
 - the actual report or CLI output.
 
-Unknown or unsupported archive structures must fail closed. ZIP64, encrypted
-entries, global PAX metadata, compressed TAR, malformed headers, and
+Unknown or unsupported archive structures must fail closed. Multi-disk ZIP,
+encrypted entries, global PAX metadata, compressed TAR, malformed headers, and
 inconsistent central/local ZIP metadata are currently treated as blocking
 conditions.
 

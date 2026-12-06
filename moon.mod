@@ -19,7 +19,7 @@ repository = "https://github.com/Ljh684/moonarchive_guard"
 
 license = "Apache-2.0"
 
-keywords = ["archive", "zip", "tar", "security", "zip-bomb", "path-traversal"]
+keywords = ["archive", "zip", "zip64", "tar", "security", "zip-bomb", "path-traversal"]
 
 preferred_target = "native"
 
@@ -27,5 +27,5 @@ description = "Preflight security and resource limits for archives before extrac
 
 import {
   "moonbitlang/x@0.5.5",
-  "moonbit-community/zipc@0.2.2",
+  "moonbit-community/flate@0.2.0",
 }

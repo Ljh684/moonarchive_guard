@@ -41,6 +41,178 @@ fn read_u32(data : Bytes, offset : Int) -> Int64? {
 }
 
 ///|
+fn read_u64(data : Bytes, offset : Int) -> Int64? {
+  if offset < 0 || offset + 8 > data.length() ||
+    data_byte(data, offset + 7) >= 0x80 {
+    None
+  } else {
+    let mut value = 0L
+    for index in 0..<8 {
+      value = value | (data_byte(data, offset + index).to_int64() << (index * 8))
+    }
+    Some(value)
+  }
+}
+
+///|
+priv struct Zip64ExtraValues {
+  uncompressed_size : Int64?
+  compressed_size : Int64?
+  local_header_offset : Int64?
+  disk_start : Int?
+}
+
+///|
+fn find_zip64_extra(
+  data : Bytes,
+  offset : Int,
+  length : Int,
+  need_uncompressed : Bool,
+  need_compressed : Bool,
+  need_local_offset : Bool,
+  need_disk : Bool
+) -> Zip64ExtraValues? {
+  if offset < 0 || length < 0 || offset + length > data.length() {
+    return None
+  }
+  let end = offset + length
+  let mut cursor = offset
+  while cursor + 4 <= end {
+    let header_id = read_u16(data, cursor).unwrap_or(-1)
+    let field_size = read_u16(data, cursor + 2).unwrap_or(-1)
+    if header_id < 0 || field_size < 0 || cursor + 4 + field_size > end {
+      return None
+    }
+    if header_id == 0x0001 {
+      let mut value_offset = cursor + 4
+      let value_end = value_offset + field_size
+      let mut uncompressed_size = None
+      let mut compressed_size = None
+      let mut local_header_offset = None
+      let mut disk_start = None
+      if need_uncompressed {
+        if value_offset + 8 > value_end {
+          return None
+        }
+        uncompressed_size = read_u64(data, value_offset)
+        if uncompressed_size == None {
+          return None
+        }
+        value_offset = value_offset + 8
+      }
+      if need_compressed {
+        if value_offset + 8 > value_end {
+          return None
+        }
+        compressed_size = read_u64(data, value_offset)
+        if compressed_size == None {
+          return None
+        }
+        value_offset = value_offset + 8
+      }
+      if need_local_offset {
+        if value_offset + 8 > value_end {
+          return None
+        }
+        local_header_offset = read_u64(data, value_offset)
+        if local_header_offset == None {
+          return None
+        }
+        value_offset = value_offset + 8
+      }
+      if need_disk {
+        if value_offset + 4 > value_end {
+          return None
+        }
+        let disk = read_u32(data, value_offset)
+        if disk == None {
+          return None
+        }
+        disk_start = Some(disk.unwrap().to_int())
+        value_offset = value_offset + 4
+      }
+      return Some({
+        uncompressed_size,
+        compressed_size,
+        local_header_offset,
+        disk_start,
+      })
+    }
+    cursor = cursor + 4 + field_size
+  }
+  None
+}
+
+///|
+priv struct ZipDirectoryInfo {
+  entry_count : Int64
+  central_size : Int64
+  central_offset : Int64
+}
+
+///|
+fn parse_zip64_directory(data : Bytes, eocd : Int) -> ZipDirectoryInfo? {
+  if eocd < 20 {
+    return None
+  }
+  let locator = eocd - 20
+  if read_u32(data, locator) != Some(0x07064B50L) {
+    return None
+  }
+  let locator_disk = read_u32(data, locator + 4).unwrap_or(-1L)
+  let total_disks = read_u32(data, locator + 16).unwrap_or(-1L)
+  let record_offset = read_u64(data, locator + 8).unwrap_or(-1L)
+  if locator_disk != 0L || total_disks != 1L || record_offset < 0L ||
+    record_offset + 56L > data.length().to_int64() {
+    return None
+  }
+  let offset = record_offset.to_int()
+  if read_u32(data, offset) != Some(0x06064B50L) {
+    return None
+  }
+  let record_size = read_u64(data, offset + 4).unwrap_or(-1L)
+  if record_size < 44L || record_offset + 12L + record_size >
+    data.length().to_int64() {
+    return None
+  }
+  let disk = read_u32(data, offset + 16).unwrap_or(-1L)
+  let central_disk = read_u32(data, offset + 20).unwrap_or(-1L)
+  let entries_on_disk = read_u64(data, offset + 24).unwrap_or(-1L)
+  let entries_total = read_u64(data, offset + 32).unwrap_or(-1L)
+  let central_size = read_u64(data, offset + 40).unwrap_or(-1L)
+  let central_offset = read_u64(data, offset + 48).unwrap_or(-1L)
+  if disk != 0L || central_disk != 0L || entries_on_disk < 0L ||
+    entries_total < 0L || entries_on_disk != entries_total ||
+    central_size < 0L || central_offset < 0L {
+    return None
+  }
+  Some({
+    entry_count: entries_total,
+    central_size,
+    central_offset,
+  })
+}
+
+///|
+fn parse_zip_directory(data : Bytes, eocd : Int) -> ZipDirectoryInfo? {
+  let legacy_count = read_u16(data, eocd + 10).unwrap_or(-1)
+  let legacy_size = read_u32(data, eocd + 12).unwrap_or(-1L)
+  let legacy_offset = read_u32(data, eocd + 16).unwrap_or(-1L)
+  if legacy_count < 0 || legacy_size < 0L || legacy_offset < 0L {
+    None
+  } else if legacy_count == 0xFFFF || legacy_size == 0xFFFF_FFFFL ||
+    legacy_offset == 0xFFFF_FFFFL {
+    parse_zip64_directory(data, eocd)
+  } else {
+    Some({
+      entry_count: legacy_count.to_int64(),
+      central_size: legacy_size,
+      central_offset: legacy_offset,
+    })
+  }
+}
+
+///|
 fn read_bytes(data : Bytes, offset : Int, length : Int) -> Bytes? {
   if offset < 0 || length < 0 || offset + length > data.length() {
     None
@@ -133,10 +305,12 @@ fn validate_local_header(
   }
   let local_flags = read_u16(data, local_offset + 6).unwrap_or(-1)
   let local_method = read_u16(data, local_offset + 8).unwrap_or(-1)
+  let local_compressed = read_u32(data, local_offset + 18).unwrap_or(-1L)
+  let local_uncompressed = read_u32(data, local_offset + 22).unwrap_or(-1L)
   let local_name_length = read_u16(data, local_offset + 26).unwrap_or(-1)
   let local_extra_length = read_u16(data, local_offset + 28).unwrap_or(-1)
-  if local_flags < 0 || local_method < 0 || local_name_length < 0 ||
-    local_extra_length < 0 {
+  if local_flags < 0 || local_method < 0 || local_compressed < 0L ||
+    local_uncompressed < 0L || local_name_length < 0 || local_extra_length < 0 {
     findings.push(
       finding(
         "LOCAL_HEADER_TRUNCATED",
@@ -154,6 +328,63 @@ fn validate_local_header(
         Blocking,
         entry.name,
         "Local and central headers disagree on flags or compression method.",
+      ),
+    )
+  }
+  let local_requires_zip64 = local_compressed == 0xFFFF_FFFFL ||
+    local_uncompressed == 0xFFFF_FFFFL
+  if local_requires_zip64 {
+    let extra_offset = local_offset + 30 + local_name_length
+    let zip64 = find_zip64_extra(
+      data,
+      extra_offset,
+      local_extra_length,
+      local_uncompressed == 0xFFFF_FFFFL,
+      local_compressed == 0xFFFF_FFFFL,
+      false,
+      false,
+    )
+    match zip64 {
+      Some(values) => {
+        let actual_compressed = if local_compressed == 0xFFFF_FFFFL {
+          values.compressed_size.unwrap_or(-1L)
+        } else {
+          local_compressed
+        }
+        let actual_uncompressed = if local_uncompressed == 0xFFFF_FFFFL {
+          values.uncompressed_size.unwrap_or(-1L)
+        } else {
+          local_uncompressed
+        }
+        if actual_compressed != entry.compressed_size ||
+          actual_uncompressed != entry.uncompressed_size {
+          findings.push(
+            finding(
+              "LOCAL_SIZE_MISMATCH",
+              Blocking,
+              entry.name,
+              "Local and central headers disagree on compressed or uncompressed size.",
+            ),
+          )
+        }
+      }
+      None => findings.push(
+        finding(
+          "LOCAL_ZIP64_EXTRA_MISSING",
+          Blocking,
+          entry.name,
+          "Local header requires a valid ZIP64 extended-size field.",
+        ),
+      )
+    }
+  } else if local_compressed != entry.compressed_size ||
+    local_uncompressed != entry.uncompressed_size {
+    findings.push(
+      finding(
+        "LOCAL_SIZE_MISMATCH",
+        Blocking,
+        entry.name,
+        "Local and central headers disagree on compressed or uncompressed size.",
       ),
     )
   }
@@ -199,34 +430,84 @@ fn inspect_zip_entry(
   }
   let flags = read_u16(data, offset + 8).unwrap_or(-1)
   let compression_method = read_u16(data, offset + 10).unwrap_or(-1)
-  let compressed_size = read_u32(data, offset + 20).unwrap_or(-1L)
-  let uncompressed_size = read_u32(data, offset + 24).unwrap_or(-1L)
+  let crc32 = read_u32(data, offset + 16).unwrap_or(-1L)
+  let raw_compressed_size = read_u32(data, offset + 20).unwrap_or(-1L)
+  let raw_uncompressed_size = read_u32(data, offset + 24).unwrap_or(-1L)
   let name_length = read_u16(data, offset + 28).unwrap_or(-1)
   let extra_length = read_u16(data, offset + 30).unwrap_or(-1)
   let comment_length = read_u16(data, offset + 32).unwrap_or(-1)
+  let raw_disk_start = read_u16(data, offset + 34).unwrap_or(-1)
   let external_attributes = read_u32(data, offset + 38).unwrap_or(0L)
-  let local_header_offset = read_u32(data, offset + 42).unwrap_or(-1L)
-  if flags < 0 || compression_method < 0 || compressed_size < 0L ||
-    uncompressed_size < 0L || name_length < 0 || extra_length < 0 ||
-    comment_length < 0 || local_header_offset < 0L {
-    return None
-  }
-  if compressed_size == 0xFFFF_FFFFL ||
-    uncompressed_size == 0xFFFF_FFFFL ||
-    local_header_offset == 0xFFFF_FFFFL {
-    findings.push(
-      finding(
-        "ZIP64_UNSUPPORTED",
-        Blocking,
-        "",
-        "ZIP64 entries require explicit extended-size handling.",
-      ),
-    )
+  let raw_local_header_offset = read_u32(data, offset + 42).unwrap_or(-1L)
+  if flags < 0 || compression_method < 0 || crc32 < 0L ||
+    raw_compressed_size < 0L ||
+    raw_uncompressed_size < 0L || name_length < 0 || extra_length < 0 ||
+    comment_length < 0 || raw_disk_start < 0 || raw_local_header_offset < 0L {
     return None
   }
   let name_bytes = match read_bytes(data, offset + 46, name_length) {
     Some(value) => value
     None => return None
+  }
+  let needs_zip64 = raw_compressed_size == 0xFFFF_FFFFL ||
+    raw_uncompressed_size == 0xFFFF_FFFFL ||
+    raw_local_header_offset == 0xFFFF_FFFFL || raw_disk_start == 0xFFFF
+  let mut compressed_size = raw_compressed_size
+  let mut uncompressed_size = raw_uncompressed_size
+  let mut local_header_offset = raw_local_header_offset
+  let mut disk_start = raw_disk_start
+  if needs_zip64 {
+    let extra_offset = offset + 46 + name_length
+    let zip64 = find_zip64_extra(
+      data,
+      extra_offset,
+      extra_length,
+      raw_uncompressed_size == 0xFFFF_FFFFL,
+      raw_compressed_size == 0xFFFF_FFFFL,
+      raw_local_header_offset == 0xFFFF_FFFFL,
+      raw_disk_start == 0xFFFF,
+    )
+    match zip64 {
+      Some(values) => {
+        if raw_uncompressed_size == 0xFFFF_FFFFL {
+          uncompressed_size = values.uncompressed_size.unwrap_or(-1L)
+        }
+        if raw_compressed_size == 0xFFFF_FFFFL {
+          compressed_size = values.compressed_size.unwrap_or(-1L)
+        }
+        if raw_local_header_offset == 0xFFFF_FFFFL {
+          local_header_offset = values.local_header_offset.unwrap_or(-1L)
+        }
+        if raw_disk_start == 0xFFFF {
+          disk_start = values.disk_start.unwrap_or(-1)
+        }
+      }
+      None => {
+        findings.push(
+          finding(
+            "ZIP64_EXTRA_INVALID",
+            Blocking,
+            "",
+            "ZIP64 central-directory entry has no valid 0x0001 extra field.",
+          ),
+        )
+        return None
+      }
+    }
+  }
+  if compressed_size < 0L || uncompressed_size < 0L ||
+    local_header_offset < 0L || disk_start < 0 {
+    return None
+  }
+  if disk_start != 0 {
+    findings.push(
+      finding(
+        "ZIP_MULTIDISK_UNSUPPORTED",
+        Blocking,
+        "",
+        "Multi-disk ZIP entries are not supported.",
+      ),
+    )
   }
   let name = if (flags & 0x0800) != 0 {
     @utf8.decode(name_bytes[:]) catch {
@@ -308,6 +589,7 @@ fn inspect_zip_entry(
     compression_method,
     flags,
     unix_mode,
+    crc32,
     is_directory,
     is_symlink,
     kind: if is_symlink {
@@ -333,18 +615,18 @@ pub fn inspect_zip(data : Bytes, limits? : Limits = Limits::default()) -> Report
     Some(value) => value
     None => return malformed("ZIP end-of-central-directory record was not found.")
   }
-  let declared_entry_count = read_u16(data, eocd + 10).unwrap_or(-1)
-  let central_size = read_u32(data, eocd + 12).unwrap_or(-1L)
-  let central_offset = read_u32(data, eocd + 16).unwrap_or(-1L)
-  if declared_entry_count < 0 || central_size < 0L || central_offset < 0L {
-    return malformed("ZIP directory metadata is truncated.")
+  let directory = match parse_zip_directory(data, eocd) {
+    Some(value) => value
+    None => return malformed("ZIP directory or ZIP64 locator is invalid.")
   }
-  if declared_entry_count == 0xFFFF || central_size == 0xFFFF_FFFFL ||
-    central_offset == 0xFFFF_FFFFL {
-    return malformed("ZIP64 archives require the ZIP64 locator path.")
-  }
+  let declared_entry_count = directory.entry_count
+  let central_size = directory.central_size
+  let central_offset = directory.central_offset
   if central_offset + central_size > data.length().to_int64() {
     return malformed("ZIP central directory points outside the archive.")
+  }
+  if declared_entry_count > data.length().to_int64() {
+    return malformed("ZIP entry count cannot fit in this archive.")
   }
 
   let findings : Array[Finding] = []
@@ -357,7 +639,7 @@ pub fn inspect_zip(data : Bytes, limits? : Limits = Limits::default()) -> Report
   let mut total_uncompressed = 0L
   let mut parsed = 0
 
-  if declared_entry_count > limits.max_entries {
+  if declared_entry_count > limits.max_entries.to_int64() {
     findings.push(
       finding(
         "TOO_MANY_ENTRIES",
@@ -368,7 +650,7 @@ pub fn inspect_zip(data : Bytes, limits? : Limits = Limits::default()) -> Report
     )
   }
 
-  while offset < central_end && parsed < declared_entry_count &&
+  while offset < central_end && parsed.to_int64() < declared_entry_count &&
   parsed < limits.max_entries {
     let entry = match inspect_zip_entry(data, offset, limits, findings) {
       Some(value) => value
@@ -395,7 +677,7 @@ pub fn inspect_zip(data : Bytes, limits? : Limits = Limits::default()) -> Report
     parsed = parsed + 1
   }
 
-  if parsed != declared_entry_count {
+  if parsed.to_int64() != declared_entry_count {
     findings.push(
       finding(
         "ENTRY_COUNT_MISMATCH",

@@ -64,6 +64,7 @@ pub(all) struct Entry {
   compression_method : Int
   flags : Int
   unix_mode : Int
+  crc32 : Int64
   is_directory : Bool
   is_symlink : Bool
   kind : String
@@ -194,6 +195,7 @@ fn Report::json_value(self : Report) -> Json {
         ("compressed_size", @json.to_json(entry.compressed_size)),
         ("uncompressed_size", @json.to_json(entry.uncompressed_size)),
         ("compression_method", @json.to_json(entry.compression_method)),
+        ("crc32", @json.to_json(entry.crc32)),
         ("is_directory", @json.to_json(entry.is_directory)),
         ("is_symlink", @json.to_json(entry.is_symlink)),
         ("kind", @json.to_json(entry.kind)),

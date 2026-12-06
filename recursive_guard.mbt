@@ -132,6 +132,85 @@ fn without_nested_warning(report : Report) -> Report {
 }
 
 ///|
+fn inflate_bounded(compressed : Bytes, output_limit : Int) -> Bytes? {
+  if output_limit < 0 {
+    return None
+  }
+  let inflater = @flate.Inflater::new()
+  let output = Buffer()
+  let chunk = FixedArray::make(8192, b'\x00')
+  let mut consumed = 0
+  while true {
+    let step = @flate.Inflater::step(
+      inflater,
+      compressed[consumed:],
+      chunk.mut_view(),
+    ) catch {
+      _ => return None
+    }
+    let (status, taken, produced) = step
+    consumed = consumed + taken
+    if produced > 0 {
+      if output.length() + produced > output_limit {
+        return None
+      }
+      for index in 0..<produced {
+        output.write_byte(chunk[index])
+      }
+    }
+    match status {
+      @flate.Done => return Some(output.to_bytes())
+      @flate.NeedMoreInput => return None
+      @flate.NeedMoreOutput => ()
+    }
+    if taken == 0 && produced == 0 {
+      return None
+    }
+  }
+  None
+}
+
+///|
+fn extract_zip_payload(data : Bytes, entry : Entry) -> Bytes? {
+  let local_offset = entry.local_header_offset
+  if local_offset < 0L ||
+    local_offset + 30L > data.length().to_int64() ||
+    entry.compressed_size > data.length().to_int64() {
+    return None
+  }
+  let local_header = local_offset.to_int()
+  let name_length = read_u16(data, local_header + 26).unwrap_or(-1)
+  let extra_length = read_u16(data, local_header + 28).unwrap_or(-1)
+  if name_length < 0 || extra_length < 0 {
+    return None
+  }
+  let payload_offset = local_header + 30 + name_length + extra_length
+  let compressed = match read_bytes(
+    data,
+    payload_offset,
+    entry.compressed_size.to_int(),
+  ) {
+    Some(value) => value
+    None => return None
+  }
+  let extracted = match entry.compression_method {
+    0 => Some(compressed)
+    8 => inflate_bounded(compressed, entry.uncompressed_size.to_int())
+    _ => None
+  }
+  match extracted {
+    Some(value) => {
+      if value.length().to_int64() != entry.uncompressed_size {
+        return None
+      }
+      let crc = @checksum.crc32(value).to_uint64().reinterpret_as_int64()
+      if crc == entry.crc32 { Some(value) } else { None }
+    }
+    None => None
+  }
+}
+
+///|
 fn extract_nested_payload(
   parent_data : Bytes,
   parent_report : Report,
@@ -144,17 +223,7 @@ fn extract_nested_payload(
     let payload_offset = entry.local_header_offset.to_int() + 512
     read_bytes(parent_data, payload_offset, entry.uncompressed_size.to_int())
   } else if parent_report.format == "zip" {
-    let archive = @zipc.Archive::from_bytes(parent_data) catch {
-      _ => return None
-    }
-    match archive.find(entry.name) {
-      Some(member_value) =>
-        match member_value.kind() {
-          @zipc.File(file) => Some(file.to_bytes()) catch { _ => None }
-          @zipc.Dir => None
-        }
-      None => None
-    }
+    extract_zip_payload(parent_data, entry)
   } else {
     None
   }

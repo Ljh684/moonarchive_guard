@@ -21,6 +21,7 @@ pub(all) struct Entry {
   compression_method : Int
   flags : Int
   unix_mode : Int
+  crc32 : Int64
   is_directory : Bool
   is_symlink : Bool
   kind : String

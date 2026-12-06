@@ -1,17 +1,65 @@
 ///|
 fn nested_zip_fixture(files : Array[(String, Bytes)]) -> Bytes {
-  let archive = @zipc.Archive::empty()
+  let bytes : Array[Byte] = []
+  let central_entries : Array[Byte] = []
   for item in files {
     let (path, data) = item
-    let file = @zipc.File(@zipc.File::deflate_from_bytes(data))
-    let archive_member = @zipc.Member::make(path, file) catch {
-      _ => abort("failed to create ZIP test member")
+    let name = @utf8.encode(path)
+    let crc = @checksum.crc32(data).to_uint64().reinterpret_as_int64()
+    let local_offset = bytes.length().to_int64()
+    put_u32(bytes, 0x04034B50L)
+    put_u16(bytes, 20)
+    put_u16(bytes, 0x0800)
+    put_u16(bytes, 0)
+    put_u16(bytes, 0)
+    put_u16(bytes, 0)
+    put_u32(bytes, crc)
+    put_u32(bytes, data.length().to_int64())
+    put_u32(bytes, data.length().to_int64())
+    put_u16(bytes, name.length())
+    put_u16(bytes, 0)
+    for value in name {
+      bytes.push(value)
     }
-    archive.add(archive_member) |> ignore
+    for value in data {
+      bytes.push(value)
+    }
+
+    put_u32(central_entries, 0x02014B50L)
+    put_u16(central_entries, 20)
+    put_u16(central_entries, 20)
+    put_u16(central_entries, 0x0800)
+    put_u16(central_entries, 0)
+    put_u16(central_entries, 0)
+    put_u16(central_entries, 0)
+    put_u32(central_entries, crc)
+    put_u32(central_entries, data.length().to_int64())
+    put_u32(central_entries, data.length().to_int64())
+    put_u16(central_entries, name.length())
+    put_u16(central_entries, 0)
+    put_u16(central_entries, 0)
+    put_u16(central_entries, 0)
+    put_u16(central_entries, 0)
+    put_u32(central_entries, 0x81A4L << 16)
+    put_u32(central_entries, local_offset)
+    for value in name {
+      central_entries.push(value)
+    }
   }
-  archive.to_bytes() catch {
-    _ => abort("failed to serialize ZIP test archive")
+  let central_offset = bytes.length().to_int64()
+  let central_size = central_entries.length().to_int64()
+  for value in central_entries {
+    bytes.push(value)
   }
+  put_u32(bytes, 0x06054B50L)
+  put_u16(bytes, 0)
+  put_u16(bytes, 0)
+  put_u16(bytes, files.length())
+  put_u16(bytes, files.length())
+  put_u32(bytes, central_size)
+  put_u32(bytes, central_offset)
+  put_u16(bytes, 0)
+  Bytes::from_iter(bytes.iter())
 }
 
 ///|
