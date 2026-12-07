@@ -6,6 +6,7 @@ fn usage() -> String {
     #|
     #|Options:
     #|  --json                  Emit stable JSON instead of text
+    #|  --sarif                 Emit SARIF 2.1.0 for GitHub Code Scanning
     #|  --policy <file>         Load a JSON policy; CLI options override it
     #|  --max-entries <n>       Maximum number of entries
     #|  --max-size <bytes>      Maximum aggregate uncompressed bytes
@@ -82,6 +83,7 @@ fn main {
   }
   let mut path = ""
   let mut json = false
+  let mut sarif = false
   let mut strict = false
   let mut recursive = false
   let mut limits = @guard.Limits::default()
@@ -116,6 +118,9 @@ fn main {
       return
     } else if arg == "--json" {
       json = true
+      index = index + 1
+    } else if arg == "--sarif" {
+      sarif = true
       index = index + 1
     } else if arg == "--policy" {
       if index + 1 >= args.length() {
@@ -255,6 +260,11 @@ fn main {
     println(usage())
     return
   }
+  if json && sarif {
+    println("--json and --sarif cannot be used together.")
+    exit_process(1)
+    return
+  }
   let data = @fs.read_file_to_bytes(path) catch {
     error => {
       let message = match error {
@@ -267,7 +277,15 @@ fn main {
   }
   if recursive {
     let audit = @guard.audit_recursive(data, limits~)
-    println(if json { audit.to_json() } else { audit.to_text() })
+    println(
+      if sarif {
+        audit.to_sarif()
+      } else if json {
+        audit.to_json()
+      } else {
+        audit.to_text()
+      },
+    )
     if !audit.is_safe() {
       exit_process(2)
     } else if strict && audit.warning_count() > 0 {
@@ -275,7 +293,15 @@ fn main {
     }
   } else {
     let report = @guard.inspect_archive(data, limits~)
-    println(if json { report.to_json() } else { report.to_text() })
+    println(
+      if sarif {
+        report.to_sarif()
+      } else if json {
+        report.to_json()
+      } else {
+        report.to_text()
+      },
+    )
     if !report.is_safe() {
       exit_process(2)
     } else if strict && report.warning_count() > 0 {

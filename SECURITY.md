@@ -28,3 +28,6 @@ oversized or exhausted sniff candidates produce explicit warnings.
 JSON policies are versioned, reject unknown fields, and validate relationships
 between per-entry, per-archive, recursive, and global budgets. Command-line
 overrides intentionally take precedence over a policy file.
+
+SARIF output preserves all root, nested, and global findings. Blocking findings
+map to `error`, warnings to `warning`, and informational findings to `note`.

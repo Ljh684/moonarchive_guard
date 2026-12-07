@@ -41,6 +41,7 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 递归审计安全 ZIP/TAR 内的 ZIP/TAR，并限制深度、数量、总条目和总解压量；
 - 递归模式下使用 `moonbit-community/flate` 做有界内存解压和 CRC 校验；
 - 输出确定性的文本或 JSON 报告，以及归一化后的提取计划；
+- 输出 SARIF 2.1.0，可直接上传到 GitHub Code Scanning；
 - 加载版本化 JSON 策略，严格拒绝未知字段和无效预算组合；
 - 配置优先级固定为“命令行 > 策略文件 > 默认值”；
 - Native、JavaScript 和 Wasm-GC 后端均可编译，核心库不执行 I/O。
@@ -79,6 +80,7 @@ moon run cmd/main --target native -- archive.zip --recursive
 moon run cmd/main --target native -- archive.tar --recursive --json
 moon run cmd/main --target native -- archive.zip --recursive --max-total-sniff 67108864
 moon run cmd/main --target native -- archive.zip --policy policies/strict.json
+moon run cmd/main --target native -- archive.zip --recursive --sarif > moonarchive.sarif
 moon run cmd/main --target native -- archive.zip --json
 moon run cmd/main --target native -- archive.zip --max-size 104857600
 moon run cmd/main --target native -- archive.zip --max-ratio 80 --strict
@@ -101,6 +103,8 @@ moon run cmd/main --target native -- release.zip --json > archive-report.json
 策略文件使用 `moonarchive-guard/v1` schema。未填写字段继承默认值；未知字段、
 不支持的 schema 和互相冲突的限制会直接报错。示例见
 [policies/strict.json](policies/strict.json)。命令行参数优先于策略文件。
+
+GitHub Code Scanning 上传示例见 [docs/sarif.md](docs/sarif.md)。
 
 ## 策略边界
 
@@ -136,7 +140,7 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前共有 49 个测试，覆盖 JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
+当前共有 53 个测试，覆盖 SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
 反斜杠、重复路径、大小写冲突、压缩炸弹、聚合大小限制、符号链接、硬链接、
@@ -153,12 +157,14 @@ tar_guard.mbt           TAR/PAX/GNU 元数据与安全校验
 archive_dispatch.mbt    ZIP/TAR 自动格式识别
 recursive_guard.mbt     递归嵌套审计与全局预算
 policy.mbt              JSON 策略 schema 与校验
+sarif.mbt               SARIF 2.1.0 规则与结果输出
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
 archive_guard_wbtest.mbt
 tar_guard_wbtest.mbt
 recursive_guard_wbtest.mbt
 policy_wbtest.mbt
+sarif_wbtest.mbt
 policies/strict.json    严格策略示例
 docs/proposal.zh-CN.md  黑客松申报书
 docs/landscape.md       选题去重与生态边界
@@ -176,8 +182,8 @@ docs/landscape.md       选题去重与生态边界
 
 ## 路线图
 
-1. 增加 SARIF 输出，便于 GitHub Code Scanning 展示；
-2. 发布正式的 safe extraction adapter。
+1. 发布正式的 safe extraction adapter；
+2. 增加跨版本策略迁移与规则元数据文档。
 
 ## 许可证
 

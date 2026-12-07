@@ -91,6 +91,7 @@ pub(all) struct RecursiveReport {
 pub fn RecursiveReport::blocking_count(Self) -> Int
 pub fn RecursiveReport::is_safe(Self) -> Bool
 pub fn RecursiveReport::to_json(Self) -> String
+pub fn RecursiveReport::to_sarif(Self) -> String
 pub fn RecursiveReport::to_text(Self) -> String
 pub fn RecursiveReport::warning_count(Self) -> Int
 
@@ -106,6 +107,7 @@ pub(all) struct Report {
 pub fn Report::blocking_count(Self) -> Int
 pub fn Report::is_safe(Self) -> Bool
 pub fn Report::to_json(Self) -> String
+pub fn Report::to_sarif(Self) -> String
 pub fn Report::to_text(Self) -> String
 pub fn Report::warning_count(Self) -> Int
 
