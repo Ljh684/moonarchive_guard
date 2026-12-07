@@ -6,6 +6,7 @@ fn usage() -> String {
     #|
     #|Options:
     #|  --json                  Emit stable JSON instead of text
+    #|  --policy <file>         Load a JSON policy; CLI options override it
     #|  --max-entries <n>       Maximum number of entries
     #|  --max-size <bytes>      Maximum aggregate uncompressed bytes
     #|  --max-ratio <ratio>     Maximum per-entry compression ratio
@@ -61,6 +62,18 @@ fn parse_percent_arg(value : String) -> Double? {
 }
 
 ///|
+fn find_policy_path(args : Array[String]) -> String? {
+  let mut index = 1
+  while index + 1 < args.length() {
+    if args[index] == "--policy" {
+      return Some(args[index + 1])
+    }
+    index = index + 1
+  }
+  None
+}
+
+///|
 fn main {
   let args = @env.args()
   if args.length() < 2 {
@@ -72,6 +85,29 @@ fn main {
   let mut strict = false
   let mut recursive = false
   let mut limits = @guard.Limits::default()
+  match find_policy_path(args) {
+    Some(policy_path) => {
+      let policy_text = @fs.read_file_to_string(policy_path, encoding="utf8") catch {
+        error => {
+          let message = match error {
+            IOError(text) => text
+          }
+          println("Cannot read policy: " + message)
+          exit_process(1)
+          return
+        }
+      }
+      let policy = @guard.Policy::from_json(policy_text) catch {
+        @guard.PolicyError(message) => {
+          println("Invalid policy: " + message)
+          exit_process(1)
+          return
+        }
+      }
+      limits = policy.limits
+    }
+    None => ()
+  }
   let mut index = 1
   while index < args.length() {
     let arg = args[index]
@@ -81,6 +117,12 @@ fn main {
     } else if arg == "--json" {
       json = true
       index = index + 1
+    } else if arg == "--policy" {
+      if index + 1 >= args.length() {
+        println("Missing --policy file path.")
+        return
+      }
+      index = index + 2
     } else if arg == "--allow-symlinks" {
       limits = { ..limits, allow_symlinks: true }
       index = index + 1
@@ -219,6 +261,7 @@ fn main {
         IOError(text) => text
       }
       println("Cannot read archive: " + message)
+      exit_process(1)
       return
     }
   }

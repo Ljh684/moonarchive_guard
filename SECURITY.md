@@ -24,3 +24,7 @@ separate bounded decompression layer is added.
 Content sniffing uses known file signatures rather than trusting extensions.
 Unknown files are opened only within the per-entry and total sniff budgets;
 oversized or exhausted sniff candidates produce explicit warnings.
+
+JSON policies are versioned, reject unknown fields, and validate relationships
+between per-entry, per-archive, recursive, and global budgets. Command-line
+overrides intentionally take precedence over a policy file.

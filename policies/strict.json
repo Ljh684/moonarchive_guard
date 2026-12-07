@@ -1,0 +1,19 @@
+{
+  "schema": "moonarchive-guard/v1",
+  "max_entries": 5000,
+  "max_entry_bytes": 67108864,
+  "max_uncompressed_bytes": 268435456,
+  "max_compression_ratio": 80,
+  "max_path_length": 512,
+  "max_depth": 16,
+  "allow_symlinks": false,
+  "allow_hardlinks": false,
+  "allow_encrypted_entries": false,
+  "reject_nested_archives": false,
+  "max_nested_depth": 2,
+  "max_nested_archives": 20,
+  "max_total_entries": 20000,
+  "max_total_uncompressed_bytes": 1073741824,
+  "max_sniff_entry_bytes": 4194304,
+  "max_total_sniff_bytes": 16777216
+}

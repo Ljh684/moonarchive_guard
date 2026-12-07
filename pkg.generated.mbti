@@ -13,6 +13,9 @@ pub fn inspect_tar(Bytes, limits? : Limits) -> Report
 pub fn inspect_zip(Bytes, limits? : Limits) -> Report
 
 // Errors
+pub(all) suberror PolicyError {
+  PolicyError(String)
+}
 
 // Types and methods
 pub(all) struct Entry {
@@ -67,6 +70,14 @@ pub(all) struct NestedAudit {
   findings : Array[Finding]
 }
 pub fn NestedAudit::is_safe(Self) -> Bool
+
+pub(all) struct Policy {
+  schema : String
+  limits : Limits
+}
+pub fn Policy::default() -> Self
+pub fn Policy::from_json(String) -> Self raise PolicyError
+pub fn Policy::to_json(Self) -> String
 
 pub(all) struct RecursiveReport {
   root : Report
