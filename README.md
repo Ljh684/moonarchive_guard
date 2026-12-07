@@ -42,6 +42,9 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 递归模式下使用 `moonbit-community/flate` 做有界内存解压和 CRC 校验；
 - 输出确定性的文本或 JSON 报告，以及归一化后的提取计划；
 - 输出 SARIF 2.1.0，可直接上传到 GitHub Code Scanning；
+- 提供内存 safe extraction adapter，只返回 `extraction_plan` 中的文件；
+- CLI 可写入全新目录，拒绝覆盖已有目录和文件；
+- 提取前完成大小、路径、CRC 和文件/目录冲突校验；
 - 加载版本化 JSON 策略，严格拒绝未知字段和无效预算组合；
 - 配置优先级固定为“命令行 > 策略文件 > 默认值”；
 - Native、JavaScript 和 Wasm-GC 后端均可编译，核心库不执行 I/O。
@@ -81,6 +84,7 @@ moon run cmd/main --target native -- archive.tar --recursive --json
 moon run cmd/main --target native -- archive.zip --recursive --max-total-sniff 67108864
 moon run cmd/main --target native -- archive.zip --policy policies/strict.json
 moon run cmd/main --target native -- archive.zip --recursive --sarif > moonarchive.sarif
+moon run cmd/main --target native -- archive.zip --extract ./clean-output
 moon run cmd/main --target native -- archive.zip --json
 moon run cmd/main --target native -- archive.zip --max-size 104857600
 moon run cmd/main --target native -- archive.zip --max-ratio 80 --strict
@@ -105,6 +109,7 @@ moon run cmd/main --target native -- release.zip --json > archive-report.json
 [policies/strict.json](policies/strict.json)。命令行参数优先于策略文件。
 
 GitHub Code Scanning 上传示例见 [docs/sarif.md](docs/sarif.md)。
+提取适配器的内存与 CLI 语义见 [docs/extraction.md](docs/extraction.md)。
 
 ## 策略边界
 
@@ -140,7 +145,7 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前共有 53 个测试，覆盖 SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
+当前共有 60 个测试，覆盖安全提取、SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
 反斜杠、重复路径、大小写冲突、压缩炸弹、聚合大小限制、符号链接、硬链接、
@@ -158,6 +163,7 @@ archive_dispatch.mbt    ZIP/TAR 自动格式识别
 recursive_guard.mbt     递归嵌套审计与全局预算
 policy.mbt              JSON 策略 schema 与校验
 sarif.mbt               SARIF 2.1.0 规则与结果输出
+safe_extract.mbt        批准文件解码与内存提取适配器
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
 archive_guard_wbtest.mbt
@@ -165,6 +171,7 @@ tar_guard_wbtest.mbt
 recursive_guard_wbtest.mbt
 policy_wbtest.mbt
 sarif_wbtest.mbt
+safe_extract_wbtest.mbt
 policies/strict.json    严格策略示例
 docs/proposal.zh-CN.md  黑客松申报书
 docs/landscape.md       选题去重与生态边界
@@ -178,11 +185,12 @@ docs/landscape.md       选题去重与生态边界
 - 当前不处理多磁盘/分卷 ZIP、加密 ZIP、全局 PAX、压缩 TAR 或压缩嵌套归档；
 - 内容嗅探只识别已实现签名的 ZIP、TAR、gzip、7z、RAR、bzip2 和 xz；
 - 当前只支持 JSON 策略，不支持 TOML；
+- CLI 提取不是原子事务；磁盘写入失败时可能保留部分已写文件；
 - 可执行文件检查只是风险提示，不是内容信任结论。
 
 ## 路线图
 
-1. 发布正式的 safe extraction adapter；
+1. 增加暂存目录、原子提交与失败回滚；
 2. 增加跨版本策略迁移与规则元数据文档。
 
 ## 许可证

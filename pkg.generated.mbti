@@ -6,6 +6,8 @@ pub fn audit_recursive(Bytes, limits? : Limits) -> RecursiveReport
 
 pub fn detect_archive_format(Bytes) -> String
 
+pub fn extract_archive(Bytes, limits? : Limits) -> ExtractionReport
+
 pub fn inspect_archive(Bytes, limits? : Limits) -> Report
 
 pub fn inspect_tar(Bytes, limits? : Limits) -> Report
@@ -33,6 +35,24 @@ pub(all) struct Entry {
   link_target : String
   local_header_offset : Int64
 }
+
+pub(all) struct ExtractedFile {
+  path : String
+  data : Bytes
+}
+
+pub(all) struct ExtractionReport {
+  archive : Report
+  files : Array[ExtractedFile]
+  extracted_bytes : Int64
+  findings : Array[Finding]
+}
+pub fn ExtractionReport::blocking_count(Self) -> Int
+pub fn ExtractionReport::is_safe(Self) -> Bool
+pub fn ExtractionReport::to_json(Self) -> String
+pub fn ExtractionReport::to_sarif(Self) -> String
+pub fn ExtractionReport::to_text(Self) -> String
+pub fn ExtractionReport::warning_count(Self) -> Int
 
 pub(all) struct Finding {
   code : String

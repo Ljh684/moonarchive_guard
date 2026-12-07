@@ -31,3 +31,8 @@ overrides intentionally take precedence over a policy file.
 
 SARIF output preserves all root, nested, and global findings. Blocking findings
 map to `error`, warnings to `warning`, and informational findings to `note`.
+
+Safe extraction decodes the complete approved file set in memory before its CLI
+adapter creates a destination. The destination must not already exist, symlinks
+are not extracted, and file/directory prefix conflicts fail closed. The write
+phase is not yet an atomic transaction.

@@ -8,6 +8,7 @@ fn usage() -> String {
     #|  --json                  Emit stable JSON instead of text
     #|  --sarif                 Emit SARIF 2.1.0 for GitHub Code Scanning
     #|  --policy <file>         Load a JSON policy; CLI options override it
+    #|  --extract <new-dir>     Safely extract approved root files into a new directory
     #|  --max-entries <n>       Maximum number of entries
     #|  --max-size <bytes>      Maximum aggregate uncompressed bytes
     #|  --max-ratio <ratio>     Maximum per-entry compression ratio
@@ -75,6 +76,67 @@ fn find_policy_path(args : Array[String]) -> String? {
 }
 
 ///|
+fn write_safe_extraction(
+  extraction : @guard.ExtractionReport,
+  directory : String
+) -> Bool {
+  if @fs.path_exists(directory) {
+    println("Extraction destination already exists; refusing to overwrite: " + directory)
+    return false
+  }
+  @fs.create_dir(directory) catch {
+    error => {
+      let message = match error {
+        IOError(text) => text
+      }
+      println("Cannot create extraction directory: " + message)
+      return false
+    }
+  }
+  for file in extraction.files {
+    let parts = file.path.split("/").collect()
+    let mut current = directory
+    for index in 0..<(parts.length() - 1) {
+      current = current + "/" + parts[index].to_owned()
+      if @fs.path_exists(current) {
+        let is_directory = @fs.is_dir(current) catch {
+          _ => false
+        }
+        if !is_directory {
+          println("Extraction path conflicts with a file: " + current)
+          return false
+        }
+      } else {
+        @fs.create_dir(current) catch {
+          error => {
+            let message = match error {
+              IOError(text) => text
+            }
+            println("Cannot create extraction directory: " + message)
+            return false
+          }
+        }
+      }
+    }
+    let target = directory + "/" + file.path
+    if @fs.path_exists(target) {
+      println("Refusing to overwrite extraction target: " + target)
+      return false
+    }
+    @fs.write_bytes_to_file(target, file.data) catch {
+      error => {
+        let message = match error {
+          IOError(text) => text
+        }
+        println("Cannot write extracted file: " + message)
+        return false
+      }
+    }
+  }
+  true
+}
+
+///|
 fn main {
   let args = @env.args()
   if args.length() < 2 {
@@ -86,6 +148,7 @@ fn main {
   let mut sarif = false
   let mut strict = false
   let mut recursive = false
+  let mut extract_dir = ""
   let mut limits = @guard.Limits::default()
   match find_policy_path(args) {
     Some(policy_path) => {
@@ -127,6 +190,13 @@ fn main {
         println("Missing --policy file path.")
         return
       }
+      index = index + 2
+    } else if arg == "--extract" {
+      if index + 1 >= args.length() {
+        println("Missing --extract directory path.")
+        return
+      }
+      extract_dir = args[index + 1]
       index = index + 2
     } else if arg == "--allow-symlinks" {
       limits = { ..limits, allow_symlinks: true }
@@ -265,6 +335,11 @@ fn main {
     exit_process(1)
     return
   }
+  if extract_dir != "" && recursive {
+    println("--extract and --recursive cannot be used together.")
+    exit_process(1)
+    return
+  }
   let data = @fs.read_file_to_bytes(path) catch {
     error => {
       let message = match error {
@@ -274,6 +349,39 @@ fn main {
       exit_process(1)
       return
     }
+  }
+  if extract_dir != "" {
+    let extraction = @guard.extract_archive(data, limits~)
+    if !extraction.is_safe() {
+      println(
+        if sarif {
+          extraction.to_sarif()
+        } else if json {
+          extraction.to_json()
+        } else {
+          extraction.to_text()
+        },
+      )
+      exit_process(2)
+      return
+    }
+    if !write_safe_extraction(extraction, extract_dir) {
+      exit_process(1)
+      return
+    }
+    println(
+      if sarif {
+        extraction.to_sarif()
+      } else if json {
+        extraction.to_json()
+      } else {
+        extraction.to_text()
+      },
+    )
+    if strict && extraction.warning_count() > 0 {
+      exit_process(3)
+    }
+    return
   }
   if recursive {
     let audit = @guard.audit_recursive(data, limits~)

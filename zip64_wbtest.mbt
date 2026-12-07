@@ -17,6 +17,7 @@ fn zip64_fixture(name : String, payload : Bytes) -> Bytes {
   let bytes : Array[Byte] = []
   let name_bytes = @utf8.encode(name)
   let size = payload.length().to_int64()
+  let crc = @checksum.crc32(payload).to_uint64().reinterpret_as_int64()
   // Local header with a ZIP64 extended-size field.
   put_u32(bytes, 0x04034B50L)
   put_u16(bytes, 45)
@@ -24,7 +25,7 @@ fn zip64_fixture(name : String, payload : Bytes) -> Bytes {
   put_u16(bytes, 0)
   put_u16(bytes, 0)
   put_u16(bytes, 0)
-  put_u32(bytes, 0L)
+  put_u32(bytes, crc)
   put_u32(bytes, 0xFFFF_FFFFL)
   put_u32(bytes, 0xFFFF_FFFFL)
   put_u16(bytes, name_bytes.length())
@@ -48,7 +49,7 @@ fn zip64_fixture(name : String, payload : Bytes) -> Bytes {
   put_u16(bytes, 0)
   put_u16(bytes, 0)
   put_u16(bytes, 0)
-  put_u32(bytes, 0L)
+  put_u32(bytes, crc)
   put_u32(bytes, 0xFFFF_FFFFL)
   put_u32(bytes, 0xFFFF_FFFFL)
   put_u16(bytes, name_bytes.length())
