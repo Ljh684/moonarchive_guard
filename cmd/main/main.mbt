@@ -76,15 +76,7 @@ fn find_policy_path(args : Array[String]) -> String? {
 }
 
 ///|
-#cfg(all(target="native", platform="windows"))
-#borrow(old_path, new_path)
-extern "C" fn rename_noreplace_native(
-  old_path : String,
-  new_path : String
-) -> Int = "archive_guard_rename_noreplace"
-
-///|
-#cfg(all(target="native", not(platform="windows")))
+#cfg(target="native")
 #borrow(old_path, new_path)
 extern "C" fn rename_noreplace_native(
   old_path : Bytes,
@@ -92,24 +84,18 @@ extern "C" fn rename_noreplace_native(
 ) -> Int = "archive_guard_rename_noreplace"
 
 ///|
-#cfg(all(target="native", platform="windows"))
+#cfg(target="native")
 fn rename_noreplace(old_path : String, new_path : String) -> Bool {
-  rename_noreplace_native(old_path, new_path) == 0
-}
-
-///|
-#cfg(all(target="native", not(platform="windows")))
-fn rename_noreplace(old_path : String, new_path : String) -> Bool {
-  let old_bytes = old_path.to_bytes() + b"\x00"
-  let new_bytes = new_path.to_bytes() + b"\x00"
+  let old_bytes = @utf8.encode(old_path) + b"\x00"
+  let new_bytes = @utf8.encode(new_path) + b"\x00"
   rename_noreplace_native(old_bytes, new_bytes) == 0
 }
 
 ///|
 #cfg(not(target="native"))
 fn rename_noreplace(old_path : String, new_path : String) -> Bool {
-  ignore(old_path)
-  ignore(new_path)
+  ignore(@utf8.encode(old_path))
+  ignore(@utf8.encode(new_path))
   false
 }
 

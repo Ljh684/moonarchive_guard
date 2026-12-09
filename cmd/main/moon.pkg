@@ -1,6 +1,7 @@
 import {
   "Ljh684/moonarchive_guard" @guard,
   "moonbitlang/x/fs",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
 }
