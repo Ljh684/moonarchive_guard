@@ -1,0 +1,29 @@
+# Review Response
+
+## 不是通用解压器
+
+MoonArchive Guard 的主要价值是解压前的准入决策。普通检查只读取元数据；
+递归模式仅解码可审计的 ZIP/TAR；安全提取只处理根 `extraction_plan` 中的普通文件。
+
+## 不是正则扫描
+
+ZIP 使用中央目录、本地头、ZIP64 扩展字段和 CRC；TAR 使用 512 字节头、
+checksum、PAX/GNU 扩展和 payload 边界。路径安全基于规范化 segment，而不是匹配样例字符串。
+
+## 真实资源边界
+
+单条目、单归档、递归深度、嵌套数量、累计条目、累计解压量和内容嗅探均有限额。
+未知格式、多磁盘 ZIP、全局 PAX 和压缩嵌套包 fail closed。
+
+## 可审计输出
+
+所有发现都有稳定 code、严重级别、路径和说明；支持文本、JSON 和 SARIF 2.1.0。
+JSON 策略严格拒绝未知字段，命令行覆盖优先级固定。
+
+## 不夸大的边界
+
+- 不是杀毒软件；
+- 不实现 ZIP64 分卷；
+- 不实现 gzip 压缩 TAR；
+- 安全提取目前不递归展开内层归档；
+- 非 Windows/Linux 平台的原子不覆盖重命名只有 check-then-rename 回退。

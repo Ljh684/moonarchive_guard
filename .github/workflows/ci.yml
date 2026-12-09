@@ -23,3 +23,7 @@ jobs:
         run: moon check --target wasm-gc --deny-warn
       - name: Test
         run: moon test --target native --deny-warn
+      - name: Package
+        run: moon package
+      - name: CLI smoke test
+        run: moon run cmd/main --target native -- --help

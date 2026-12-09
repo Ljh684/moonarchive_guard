@@ -33,6 +33,7 @@ SARIF output preserves all root, nested, and global findings. Blocking findings
 map to `error`, warnings to `warning`, and informational findings to `note`.
 
 Safe extraction decodes the complete approved file set in memory before its CLI
-adapter creates a destination. The destination must not already exist, symlinks
-are not extracted, and file/directory prefix conflicts fail closed. The write
-phase is not yet an atomic transaction.
+adapter creates a destination. Files are staged in a sibling directory and
+committed with a no-replace rename. Any write failure removes the staging tree,
+so an incomplete destination is never exposed. Symlinks are not extracted, and
+file/directory prefix conflicts fail closed.

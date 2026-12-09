@@ -2,6 +2,8 @@
 
 **在解压之前，先判断这个压缩包是否值得信任。**
 
+初审申报书：[MoonArchiveGuard.md](MoonArchiveGuard.md)。
+
 MoonArchive Guard 是一个纯 MoonBit 编写的归档安全检查与资源预算引擎。它不重复实现
 归档解压，而是补上解压器普遍缺少的前置闸门：读取 ZIP/TAR 元数据，检查路径逃逸、
 符号链接、重复路径、ZIP 炸弹、头部歧义和嵌套归档，并输出可审计的放行计划。
@@ -43,7 +45,8 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 输出确定性的文本或 JSON 报告，以及归一化后的提取计划；
 - 输出 SARIF 2.1.0，可直接上传到 GitHub Code Scanning；
 - 提供内存 safe extraction adapter，只返回 `extraction_plan` 中的文件；
-- CLI 可写入全新目录，拒绝覆盖已有目录和文件；
+- CLI 先写同级暂存目录，成功后原子切换为正式目录；
+- 不覆盖已有目标；写入失败会递归清理暂存目录；
 - 提取前完成大小、路径、CRC 和文件/目录冲突校验；
 - 加载版本化 JSON 策略，严格拒绝未知字段和无效预算组合；
 - 配置优先级固定为“命令行 > 策略文件 > 默认值”；
@@ -110,6 +113,8 @@ moon run cmd/main --target native -- release.zip --json > archive-report.json
 
 GitHub Code Scanning 上传示例见 [docs/sarif.md](docs/sarif.md)。
 提取适配器的内存与 CLI 语义见 [docs/extraction.md](docs/extraction.md)。
+完整验收步骤见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)，复审边界回应见
+[docs/REVIEW_RESPONSE.md](docs/REVIEW_RESPONSE.md)。
 
 ## 策略边界
 
@@ -145,7 +150,7 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前共有 60 个测试，覆盖安全提取、SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
+当前共有 63 个测试，覆盖原子提取与回滚、安全提取、SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
 反斜杠、重复路径、大小写冲突、压缩炸弹、聚合大小限制、符号链接、硬链接、
@@ -166,12 +171,14 @@ sarif.mbt               SARIF 2.1.0 规则与结果输出
 safe_extract.mbt        批准文件解码与内存提取适配器
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
+cmd/main/rename_native.c Windows/Linux 原子不覆盖重命名
 archive_guard_wbtest.mbt
 tar_guard_wbtest.mbt
 recursive_guard_wbtest.mbt
 policy_wbtest.mbt
 sarif_wbtest.mbt
 safe_extract_wbtest.mbt
+cmd/main/main_wbtest.mbt 原子提交与失败回滚测试
 policies/strict.json    严格策略示例
 docs/proposal.zh-CN.md  黑客松申报书
 docs/landscape.md       选题去重与生态边界
@@ -185,13 +192,12 @@ docs/landscape.md       选题去重与生态边界
 - 当前不处理多磁盘/分卷 ZIP、加密 ZIP、全局 PAX、压缩 TAR 或压缩嵌套归档；
 - 内容嗅探只识别已实现签名的 ZIP、TAR、gzip、7z、RAR、bzip2 和 xz；
 - 当前只支持 JSON 策略，不支持 TOML；
-- CLI 提取不是原子事务；磁盘写入失败时可能保留部分已写文件；
 - 可执行文件检查只是风险提示，不是内容信任结论。
 
 ## 路线图
 
-1. 增加暂存目录、原子提交与失败回滚；
-2. 增加跨版本策略迁移与规则元数据文档。
+1. 增加跨版本策略迁移与规则元数据文档；
+2. 增加分卷 ZIP 和更多归档后端。
 
 ## 许可证
 

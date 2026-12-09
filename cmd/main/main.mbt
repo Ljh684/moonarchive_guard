@@ -76,23 +76,85 @@ fn find_policy_path(args : Array[String]) -> String? {
 }
 
 ///|
-fn write_safe_extraction(
+#cfg(all(target="native", platform="windows"))
+#borrow(old_path, new_path)
+extern "C" fn rename_noreplace_native(
+  old_path : String,
+  new_path : String
+) -> Int = "archive_guard_rename_noreplace"
+
+///|
+#cfg(all(target="native", not(platform="windows")))
+#borrow(old_path, new_path)
+extern "C" fn rename_noreplace_native(
+  old_path : Bytes,
+  new_path : Bytes
+) -> Int = "archive_guard_rename_noreplace"
+
+///|
+#cfg(all(target="native", platform="windows"))
+fn rename_noreplace(old_path : String, new_path : String) -> Bool {
+  rename_noreplace_native(old_path, new_path) == 0
+}
+
+///|
+#cfg(all(target="native", not(platform="windows")))
+fn rename_noreplace(old_path : String, new_path : String) -> Bool {
+  let old_bytes = old_path.to_bytes() + b"\x00"
+  let new_bytes = new_path.to_bytes() + b"\x00"
+  rename_noreplace_native(old_bytes, new_bytes) == 0
+}
+
+///|
+#cfg(not(target="native"))
+fn rename_noreplace(old_path : String, new_path : String) -> Bool {
+  ignore(old_path)
+  ignore(new_path)
+  false
+}
+
+///|
+fn remove_tree(path : String) -> Unit {
+  if !@fs.path_exists(path) {
+    return
+  }
+  let is_directory = @fs.is_dir(path) catch {
+    _ => false
+  }
+  if !is_directory {
+    @fs.remove_file(path) catch {
+      _ => ()
+    }
+    return
+  }
+  let children = @fs.read_dir(path) catch {
+    _ => return
+  }
+  for child in children {
+    remove_tree(path + "/" + child)
+  }
+  @fs.remove_dir(path) catch {
+    _ => ()
+  }
+}
+
+///|
+fn unique_staging_path(directory : String) -> String {
+  let base = directory + ".moonarchive-staging-" + @env.now().to_string()
+  let mut candidate = base
+  let mut suffix = 0
+  while @fs.path_exists(candidate) {
+    suffix = suffix + 1
+    candidate = base + "-" + suffix.to_string()
+  }
+  candidate
+}
+
+///|
+fn write_extraction_tree(
   extraction : @guard.ExtractionReport,
   directory : String
 ) -> Bool {
-  if @fs.path_exists(directory) {
-    println("Extraction destination already exists; refusing to overwrite: " + directory)
-    return false
-  }
-  @fs.create_dir(directory) catch {
-    error => {
-      let message = match error {
-        IOError(text) => text
-      }
-      println("Cannot create extraction directory: " + message)
-      return false
-    }
-  }
   for file in extraction.files {
     let parts = file.path.split("/").collect()
     let mut current = directory
@@ -112,26 +174,54 @@ fn write_safe_extraction(
             let message = match error {
               IOError(text) => text
             }
-            println("Cannot create extraction directory: " + message)
+            println("Cannot create staging directory: " + message)
             return false
           }
         }
       }
     }
     let target = directory + "/" + file.path
-    if @fs.path_exists(target) {
-      println("Refusing to overwrite extraction target: " + target)
-      return false
-    }
     @fs.write_bytes_to_file(target, file.data) catch {
       error => {
         let message = match error {
           IOError(text) => text
         }
-        println("Cannot write extracted file: " + message)
+        println("Cannot write staged file: " + message)
         return false
       }
     }
+  }
+  true
+}
+
+///|
+fn write_safe_extraction(
+  extraction : @guard.ExtractionReport,
+  directory : String
+) -> Bool {
+  let destination = directory.trim_end(chars="/\\").to_owned()
+  if destination == "" || @fs.path_exists(destination) {
+    println("Extraction destination already exists or is invalid; refusing to overwrite: " + directory)
+    return false
+  }
+  let staging = unique_staging_path(destination)
+  @fs.create_dir(staging) catch {
+    error => {
+      let message = match error {
+        IOError(text) => text
+      }
+      println("Cannot create staging directory: " + message)
+      return false
+    }
+  }
+  if !write_extraction_tree(extraction, staging) {
+    remove_tree(staging)
+    return false
+  }
+  if !rename_noreplace(staging, destination) {
+    remove_tree(staging)
+    println("Atomic commit failed; staged extraction was removed.")
+    return false
   }
   true
 }
