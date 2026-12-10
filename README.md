@@ -47,6 +47,7 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 提供内存 safe extraction adapter，只返回 `extraction_plan` 中的文件；
 - CLI 先写同级暂存目录，成功后原子切换为正式目录；
 - 不覆盖已有目标；写入失败会递归清理暂存目录；
+- 普通 EOCD、ZIP64 locator 和 ZIP64 EOCD 的磁盘字段只要表明多磁盘就阻断；
 - 提取前完成大小、路径、CRC 和文件/目录冲突校验；
 - 加载版本化 JSON 策略，严格拒绝未知字段和无效预算组合；
 - 配置优先级固定为“命令行 > 策略文件 > 默认值”；
@@ -115,6 +116,7 @@ GitHub Code Scanning 上传示例见 [docs/sarif.md](docs/sarif.md)。
 提取适配器的内存与 CLI 语义见 [docs/extraction.md](docs/extraction.md)。
 完整验收步骤见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)，复审边界回应见
 [docs/REVIEW_RESPONSE.md](docs/REVIEW_RESPONSE.md)。
+本轮初审整改说明见 [docs/REJECTION_RESPONSE.md](docs/REJECTION_RESPONSE.md)。
 
 ## 策略边界
 
@@ -150,7 +152,8 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前共有 63 个测试，覆盖原子提取与回滚、安全提取、SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
+当前共有 68 个测试，覆盖普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
+SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
 反斜杠、重复路径、大小写冲突、压缩炸弹、聚合大小限制、符号链接、硬链接、

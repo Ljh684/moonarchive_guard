@@ -39,7 +39,6 @@ archive_guard_rename_noreplace(moonbit_bytes_t old_path,
 #else
 #include <errno.h>
 #include <stdio.h>
-#include <unistd.h>
 
 #if defined(__linux__)
 #include <fcntl.h>
@@ -50,19 +49,28 @@ MOONBIT_FFI_EXPORT int
 archive_guard_rename_noreplace(moonbit_bytes_t old_path,
                                moonbit_bytes_t new_path) {
 #if defined(__linux__)
+#ifndef RENAME_NOREPLACE
+#define RENAME_NOREPLACE (1 << 0)
+#endif
   if (syscall(SYS_renameat2, AT_FDCWD, (const char *)old_path, AT_FDCWD,
               (const char *)new_path, RENAME_NOREPLACE) == 0) {
     return 0;
   }
-  if (errno != ENOSYS) {
-    return -1;
+  if (errno == ENOSYS || errno == EINVAL) {
+    errno = ENOTSUP;
   }
+#elif defined(__APPLE__)
+#ifndef RENAME_EXCL
+#define RENAME_EXCL 0x00000004
 #endif
-  // Portable fallback for platforms without a no-replace rename primitive.
-  if (access((const char *)new_path, F_OK) == 0) {
-    errno = EEXIST;
-    return -1;
+  if (renamex_np((const char *)old_path, (const char *)new_path,
+                 RENAME_EXCL) == 0) {
+    return 0;
   }
-  return rename((const char *)old_path, (const char *)new_path);
+#else
+  // Never fall back to check-then-rename: unsupported platforms fail closed.
+  errno = ENOTSUP;
+#endif
+  return -1;
 }
 #endif

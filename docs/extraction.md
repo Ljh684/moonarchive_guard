@@ -50,7 +50,8 @@ CLI 约束：
 - 所有文件成功后，才执行一次不覆盖重命名；
 - Windows 使用 `MoveFileExW`；
 - Linux 使用 `renameat2(RENAME_NOREPLACE)`；
+- macOS 使用 `renamex_np(RENAME_EXCL)`；
 - 目标在提交前被其他进程创建时，重命名失败且暂存目录被清理；
 - 正式目录不会以半完成状态出现。
 
-其它 POSIX 平台使用 check-then-rename 回退，因此并发创建目标时存在小的检查/重命名窗口。
+其它平台不会使用 check-then-rename 回退，而是返回 `ENOTSUP` 并 fail closed。

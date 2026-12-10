@@ -157,3 +157,85 @@ test "ZIP64 dispatch and extraction plan remain stable" {
   assert_eq(report.is_safe(), true)
   assert_eq(report.extraction_plan[0], "dir/file.txt")
 }
+
+///|
+test "legacy ZIP disk number blocks even with an otherwise valid archive" {
+  let data = zip_fixture([
+    {
+      name: "safe.txt",
+      compressed_size: 1L,
+      uncompressed_size: 2L,
+      unix_mode: 0x81A4,
+    },
+  ])
+  let bytes = data.to_fixedarray()
+  let eocd = find_eocd(data).unwrap()
+  bytes[eocd + 4] = b'\x01'
+  bytes[eocd + 5] = b'\x00'
+  let report = inspect_zip(Bytes::from_array(bytes))
+  assert_eq(report.is_safe(), false)
+  assert_eq(
+    report.findings.any(item => item.code == "ZIP_MULTIDISK_UNSUPPORTED"),
+    true,
+  )
+}
+
+///|
+test "legacy central-directory start disk blocks" {
+  let data = zip_fixture([
+    {
+      name: "safe.txt",
+      compressed_size: 1L,
+      uncompressed_size: 2L,
+      unix_mode: 0x81A4,
+    },
+  ])
+  let bytes = data.to_fixedarray()
+  let eocd = find_eocd(data).unwrap()
+  bytes[eocd + 6] = b'\x01'
+  bytes[eocd + 7] = b'\x00'
+  let report = inspect_zip(Bytes::from_array(bytes))
+  assert_eq(report.is_safe(), false)
+  assert_eq(
+    report.findings.any(item => item.code == "ZIP_MULTIDISK_UNSUPPORTED"),
+    true,
+  )
+}
+
+///|
+test "ZIP64 locator with multiple disks blocks" {
+  let data = zip64_fixture("safe.txt", b"safe")
+  let bytes = data.to_fixedarray()
+  let eocd = find_eocd(data).unwrap()
+  let locator = eocd - 20
+  bytes[locator + 16] = b'\x02'
+  bytes[locator + 17] = b'\x00'
+  bytes[locator + 18] = b'\x00'
+  bytes[locator + 19] = b'\x00'
+  let report = inspect_zip(Bytes::from_array(bytes))
+  assert_eq(report.is_safe(), false)
+  assert_eq(
+    report.findings.any(item => item.code == "ZIP_MULTIDISK_UNSUPPORTED"),
+    true,
+  )
+}
+
+///|
+test "ZIP64 EOCD disk fields block" {
+  let data = zip64_fixture("safe.txt", b"safe")
+  let bytes = data.to_fixedarray()
+  let eocd = find_eocd(data).unwrap()
+  let locator = eocd - 20
+  let record_offset = read_u64(data, locator + 8).unwrap()
+  let record = record_offset.to_int()
+  bytes[record + 16] = b'\x01'
+  bytes[record + 17] = b'\x00'
+  bytes[record + 18] = b'\x00'
+  bytes[record + 19] = b'\x00'
+  let report = inspect_zip(Bytes::from_array(bytes))
+  assert_eq(report.is_safe(), false)
+  assert_eq(
+    report.findings.any(item => item.code == "ZIP_MULTIDISK_UNSUPPORTED"),
+    true,
+  )
+}

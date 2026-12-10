@@ -67,6 +67,24 @@ test "existing destination is never replaced" {
 }
 
 ///|
+test "native rename never replaces an existing empty directory" {
+  let source = "_build/rename-source-" + @env.now().to_string()
+  let destination = "_build/rename-destination-" + @env.now().to_string()
+  @fs.create_dir(source) catch {
+    IOError(message) => abort(message)
+  }
+  @fs.create_dir(destination) catch {
+    IOError(message) => abort(message)
+  }
+  @fs.write_string_to_file(destination + "/keep.txt", "keep")
+  assert_eq(rename_noreplace(source, destination), false)
+  assert_eq(@fs.path_exists(source), true)
+  assert_eq(@fs.read_file_to_string(destination + "/keep.txt"), "keep")
+  remove_tree(source)
+  remove_tree(destination)
+}
+
+///|
 fn prefix_of(value : String, expected : String) -> Bool {
   if value.length() < expected.length() {
     false

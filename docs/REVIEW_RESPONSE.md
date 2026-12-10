@@ -13,7 +13,7 @@ checksum、PAX/GNU 扩展和 payload 边界。路径安全基于规范化 segmen
 ## 真实资源边界
 
 单条目、单归档、递归深度、嵌套数量、累计条目、累计解压量和内容嗅探均有限额。
-未知格式、多磁盘 ZIP、全局 PAX 和压缩嵌套包 fail closed。
+未知格式、普通/ZIP64 各层磁盘字段表明的多磁盘 ZIP、全局 PAX 和压缩嵌套包均 fail closed。
 
 ## 可审计输出
 
@@ -26,4 +26,4 @@ JSON 策略严格拒绝未知字段，命令行覆盖优先级固定。
 - 不实现 ZIP64 分卷；
 - 不实现 gzip 压缩 TAR；
 - 安全提取目前不递归展开内层归档；
-- 非 Windows/Linux 平台的原子不覆盖重命名只有 check-then-rename 回退。
+- 无原生原子不覆盖重命名原语的平台直接 fail closed，不使用 check-then-rename。

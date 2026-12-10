@@ -1,14 +1,19 @@
 ///|
 fn malformed(detail : String) -> Report {
+  zip_blocked([
+    finding("ZIP_MALFORMED", Blocking, "", detail),
+  ])
+}
+
+///|
+fn zip_blocked(findings : Array[Finding]) -> Report {
   {
     format: "zip",
     entry_count: 0,
     total_compressed_bytes: 0L,
     total_uncompressed_bytes: 0L,
     entries: [],
-    findings: [
-      finding("ZIP_MALFORMED", Blocking, "", detail),
-    ],
+    findings,
     extraction_plan: [],
   }
 }
@@ -148,6 +153,7 @@ priv struct ZipDirectoryInfo {
   entry_count : Int64
   central_size : Int64
   central_offset : Int64
+  multi_disk : Bool
 }
 
 ///|
@@ -162,8 +168,7 @@ fn parse_zip64_directory(data : Bytes, eocd : Int) -> ZipDirectoryInfo? {
   let locator_disk = read_u32(data, locator + 4).unwrap_or(-1L)
   let total_disks = read_u32(data, locator + 16).unwrap_or(-1L)
   let record_offset = read_u64(data, locator + 8).unwrap_or(-1L)
-  if locator_disk != 0L || total_disks != 1L || record_offset < 0L ||
-    record_offset + 56L > data.length().to_int64() {
+  if record_offset < 0L || record_offset + 56L > data.length().to_int64() {
     return None
   }
   let offset = record_offset.to_int()
@@ -181,8 +186,7 @@ fn parse_zip64_directory(data : Bytes, eocd : Int) -> ZipDirectoryInfo? {
   let entries_total = read_u64(data, offset + 32).unwrap_or(-1L)
   let central_size = read_u64(data, offset + 40).unwrap_or(-1L)
   let central_offset = read_u64(data, offset + 48).unwrap_or(-1L)
-  if disk != 0L || central_disk != 0L || entries_on_disk < 0L ||
-    entries_total < 0L || entries_on_disk != entries_total ||
+  if entries_on_disk < 0L || entries_total < 0L ||
     central_size < 0L || central_offset < 0L {
     return None
   }
@@ -190,15 +194,20 @@ fn parse_zip64_directory(data : Bytes, eocd : Int) -> ZipDirectoryInfo? {
     entry_count: entries_total,
     central_size,
     central_offset,
+    multi_disk: locator_disk != 0L || total_disks != 1L || disk != 0L ||
+      central_disk != 0L || entries_on_disk != entries_total,
   })
 }
 
 ///|
 fn parse_zip_directory(data : Bytes, eocd : Int) -> ZipDirectoryInfo? {
+  let disk = read_u16(data, eocd + 4).unwrap_or(-1)
+  let central_disk = read_u16(data, eocd + 6).unwrap_or(-1)
   let legacy_count = read_u16(data, eocd + 10).unwrap_or(-1)
   let legacy_size = read_u32(data, eocd + 12).unwrap_or(-1L)
   let legacy_offset = read_u32(data, eocd + 16).unwrap_or(-1L)
-  if legacy_count < 0 || legacy_size < 0L || legacy_offset < 0L {
+  if disk < 0 || central_disk < 0 || legacy_count < 0 ||
+    legacy_size < 0L || legacy_offset < 0L {
     None
   } else if legacy_count == 0xFFFF || legacy_size == 0xFFFF_FFFFL ||
     legacy_offset == 0xFFFF_FFFFL {
@@ -208,6 +217,7 @@ fn parse_zip_directory(data : Bytes, eocd : Int) -> ZipDirectoryInfo? {
       entry_count: legacy_count.to_int64(),
       central_size: legacy_size,
       central_offset: legacy_offset,
+      multi_disk: disk != 0 || central_disk != 0,
     })
   }
 }
@@ -619,17 +629,43 @@ pub fn inspect_zip(data : Bytes, limits? : Limits = Limits::default()) -> Report
     Some(value) => value
     None => return malformed("ZIP directory or ZIP64 locator is invalid.")
   }
+  let findings : Array[Finding] = []
+  if directory.multi_disk {
+    findings.push(
+      finding(
+        "ZIP_MULTIDISK_UNSUPPORTED",
+        Blocking,
+        "",
+        "Multi-disk or spanned ZIP archives are not supported.",
+      ),
+    )
+  }
   let declared_entry_count = directory.entry_count
   let central_size = directory.central_size
   let central_offset = directory.central_offset
   if central_offset + central_size > data.length().to_int64() {
-    return malformed("ZIP central directory points outside the archive.")
+    findings.push(
+      finding(
+        "ZIP_CENTRAL_DIRECTORY_RANGE",
+        Blocking,
+        "",
+        "ZIP central directory points outside the archive.",
+      ),
+    )
+    return zip_blocked(findings)
   }
   if declared_entry_count > data.length().to_int64() {
-    return malformed("ZIP entry count cannot fit in this archive.")
+    findings.push(
+      finding(
+        "ZIP_ENTRY_COUNT_UNREASONABLE",
+        Blocking,
+        "",
+        "ZIP entry count cannot fit in this archive.",
+      ),
+    )
+    return zip_blocked(findings)
   }
 
-  let findings : Array[Finding] = []
   let entries : Array[Entry] = []
   let exact_paths : Map[String, String] = Map([])
   let folded_paths : Map[String, String] = Map([])
