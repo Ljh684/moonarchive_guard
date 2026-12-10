@@ -38,4 +38,4 @@ moon check --target wasm-gc --deny-warn
 moon package
 ```
 
-当前结果：Native 68/68 通过，JS/Wasm-GC 严格检查通过。
+当前结果：Native 73/73 通过，JS/Wasm-GC 严格检查通过。

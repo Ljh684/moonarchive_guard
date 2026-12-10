@@ -8,6 +8,8 @@ pub fn detect_archive_format(Bytes) -> String
 
 pub fn extract_archive(Bytes, limits? : Limits) -> ExtractionReport
 
+pub fn extract_recursive_archive(Bytes, limits? : Limits) -> RecursiveExtractionReport
+
 pub fn inspect_archive(Bytes, limits? : Limits) -> Report
 
 pub fn inspect_tar(Bytes, limits? : Limits) -> Report
@@ -98,6 +100,19 @@ pub(all) struct Policy {
 pub fn Policy::default() -> Self
 pub fn Policy::from_json(String) -> Self raise PolicyError
 pub fn Policy::to_json(Self) -> String
+
+pub(all) struct RecursiveExtractionReport {
+  audit : RecursiveReport
+  files : Array[ExtractedFile]
+  extracted_bytes : Int64
+  findings : Array[Finding]
+}
+pub fn RecursiveExtractionReport::blocking_count(Self) -> Int
+pub fn RecursiveExtractionReport::is_safe(Self) -> Bool
+pub fn RecursiveExtractionReport::to_json(Self) -> String
+pub fn RecursiveExtractionReport::to_sarif(Self) -> String
+pub fn RecursiveExtractionReport::to_text(Self) -> String
+pub fn RecursiveExtractionReport::warning_count(Self) -> Int
 
 pub(all) struct RecursiveReport {
   root : Report

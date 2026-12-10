@@ -12,7 +12,7 @@ moon check --target wasm-gc --deny-warn
 
 通过标准：
 
-- Native 68/68 测试通过；
+- Native 73/73 测试通过；
 - JS 与 Wasm-GC 严格警告检查通过；
 - Native 测试覆盖临时目录中的真实原子提交与失败回滚。
 
@@ -24,7 +24,7 @@ moon package --list
 
 通过标准：
 
-- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.1.zip`；
+- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.2.zip`；
 - 包内包含核心库、CLI、策略示例、测试和文档。
 
 ## 3. CLI 与配置
@@ -54,6 +54,16 @@ moon run cmd/main --target native -- safe.zip --extract ./clean-output
 - 成功后才不覆盖切换为正式目录；
 - 写盘失败时暂存目录被递归删除；
 - 已有目标目录不会进入暂存或提交阶段。
+
+递归提取还可使用：
+
+```bash
+moon run cmd/main --target native -- archive.zip --recursive --extract ./clean-output
+
+```
+
+通过标准：内层批准文件以 `outer.zip!/inner.tar!/file` 逻辑路径展开，并继续遵守全局
+条目、字节、深度和路径长度限制。
 
 ## 5. 一键运行
 

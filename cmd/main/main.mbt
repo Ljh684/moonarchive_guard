@@ -8,7 +8,7 @@ fn usage() -> String {
     #|  --json                  Emit stable JSON instead of text
     #|  --sarif                 Emit SARIF 2.1.0 for GitHub Code Scanning
     #|  --policy <file>         Load a JSON policy; CLI options override it
-    #|  --extract <new-dir>     Safely extract approved root files into a new directory
+    #|  --extract <new-dir>     Safely extract approved files; add --recursive to flatten nested
     #|  --max-entries <n>       Maximum number of entries
     #|  --max-size <bytes>      Maximum aggregate uncompressed bytes
     #|  --max-ratio <ratio>     Maximum per-entry compression ratio
@@ -138,10 +138,10 @@ fn unique_staging_path(directory : String) -> String {
 
 ///|
 fn write_extraction_tree(
-  extraction : @guard.ExtractionReport,
+  files : Array[@guard.ExtractedFile],
   directory : String
 ) -> Bool {
-  for file in extraction.files {
+  for file in files {
     let parts = file.path.split("/").collect()
     let mut current = directory
     for index in 0..<(parts.length() - 1) {
@@ -181,8 +181,8 @@ fn write_extraction_tree(
 }
 
 ///|
-fn write_safe_extraction(
-  extraction : @guard.ExtractionReport,
+fn write_file_tree(
+  files : Array[@guard.ExtractedFile],
   directory : String
 ) -> Bool {
   let destination = directory.trim_end(chars="/\\").to_owned()
@@ -200,7 +200,7 @@ fn write_safe_extraction(
       return false
     }
   }
-  if !write_extraction_tree(extraction, staging) {
+  if !write_extraction_tree(files, staging) {
     remove_tree(staging)
     return false
   }
@@ -210,6 +210,22 @@ fn write_safe_extraction(
     return false
   }
   true
+}
+
+///|
+fn write_safe_extraction(
+  extraction : @guard.ExtractionReport,
+  directory : String
+) -> Bool {
+  write_file_tree(extraction.files, directory)
+}
+
+///|
+fn write_recursive_safe_extraction(
+  extraction : @guard.RecursiveExtractionReport,
+  directory : String
+) -> Bool {
+  write_file_tree(extraction.files, directory)
 }
 
 ///|
@@ -411,11 +427,6 @@ fn main {
     exit_process(1)
     return
   }
-  if extract_dir != "" && recursive {
-    println("--extract and --recursive cannot be used together.")
-    exit_process(1)
-    return
-  }
   let data = @fs.read_file_to_bytes(path) catch {
     error => {
       let message = match error {
@@ -427,6 +438,39 @@ fn main {
     }
   }
   if extract_dir != "" {
+    if recursive {
+      let extraction = @guard.extract_recursive_archive(data, limits~)
+      if !extraction.is_safe() {
+        println(
+          if sarif {
+            extraction.to_sarif()
+          } else if json {
+            extraction.to_json()
+          } else {
+            extraction.to_text()
+          },
+        )
+        exit_process(2)
+        return
+      }
+      if !write_recursive_safe_extraction(extraction, extract_dir) {
+        exit_process(1)
+        return
+      }
+      println(
+        if sarif {
+          extraction.to_sarif()
+        } else if json {
+          extraction.to_json()
+        } else {
+          extraction.to_text()
+        },
+      )
+      if strict && extraction.warning_count() > 0 {
+        exit_process(3)
+      }
+      return
+    }
     let extraction = @guard.extract_archive(data, limits~)
     if !extraction.is_safe() {
       println(

@@ -45,6 +45,7 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 输出确定性的文本或 JSON 报告，以及归一化后的提取计划；
 - 输出 SARIF 2.1.0，可直接上传到 GitHub Code Scanning；
 - 提供内存 safe extraction adapter，只返回 `extraction_plan` 中的文件；
+- 递归提取把内层批准文件展开为 `outer.zip!/inner.tar!/file` 逻辑路径；
 - CLI 先写同级暂存目录，成功后原子切换为正式目录；
 - 不覆盖已有目标；写入失败会递归清理暂存目录；
 - 普通 EOCD、ZIP64 locator 和 ZIP64 EOCD 的磁盘字段只要表明多磁盘就阻断；
@@ -89,6 +90,7 @@ moon run cmd/main --target native -- archive.zip --recursive --max-total-sniff 6
 moon run cmd/main --target native -- archive.zip --policy policies/strict.json
 moon run cmd/main --target native -- archive.zip --recursive --sarif > moonarchive.sarif
 moon run cmd/main --target native -- archive.zip --extract ./clean-output
+moon run cmd/main --target native -- archive.zip --recursive --extract ./clean-output
 moon run cmd/main --target native -- archive.zip --json
 moon run cmd/main --target native -- archive.zip --max-size 104857600
 moon run cmd/main --target native -- archive.zip --max-ratio 80 --strict
@@ -152,7 +154,7 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前共有 68 个测试，覆盖普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
+当前共有 73 个测试，覆盖递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
 SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
@@ -172,6 +174,7 @@ recursive_guard.mbt     递归嵌套审计与全局预算
 policy.mbt              JSON 策略 schema 与校验
 sarif.mbt               SARIF 2.1.0 规则与结果输出
 safe_extract.mbt        批准文件解码与内存提取适配器
+recursive_extract.mbt   内层批准文件递归展开
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
 cmd/main/rename_native.c Windows/Linux 原子不覆盖重命名
@@ -181,6 +184,7 @@ recursive_guard_wbtest.mbt
 policy_wbtest.mbt
 sarif_wbtest.mbt
 safe_extract_wbtest.mbt
+recursive_extract_wbtest.mbt
 cmd/main/main_wbtest.mbt 原子提交与失败回滚测试
 policies/strict.json    严格策略示例
 docs/proposal.zh-CN.md  黑客松申报书

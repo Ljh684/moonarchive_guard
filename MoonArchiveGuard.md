@@ -4,9 +4,9 @@
 | --- | --- |
 | 参赛者 | Ljh684 |
 | 开源仓库 | https://github.com/Ljh684/moonarchive_guard （公开，Apache-2.0，CI 绿） |
-| 当前交付 | GitHub `main`；发布包 `Ljh684-moonarchive_guard-0.1.1.zip`；mooncakes 尚未发布 |
+| 当前交付 | GitHub `main`；发布包 `Ljh684-moonarchive_guard-0.1.2.zip`；mooncakes 尚未发布 |
 | 语言与依赖 | MoonBit；官方 `moonbitlang/x`、`moonbit-community/flate`，原子重命名使用最小 native C FFI |
-| 规模 | Native 68 个测试通过；JS/Wasm-GC 严格警告检查通过 |
+| 规模 | Native 73 个测试通过；JS/Wasm-GC 严格警告检查通过 |
 
 ## 一、目标与场景
 
@@ -22,7 +22,7 @@
 
 **是受约束的归档准入模型。** 每项 finding 都有稳定 code、严重级别、路径和说明；未知格式、多磁盘 ZIP、非法链接、全局 PAX 和压缩嵌套包均 fail closed。
 
-**覆盖可机器验证。** 68 个测试覆盖 ZIP32/64、普通/ZIP64 各层磁盘字段、USTAR/PAX、内容嗅探、递归预算、JSON 策略、SARIF、CRC 失败、原子提交和回滚。
+**覆盖可机器验证。** 73 个测试覆盖 ZIP32/64、普通/ZIP64 各层磁盘字段、USTAR/PAX、内容嗅探、递归预算/提取、JSON 策略、SARIF、CRC 失败、原子提交和回滚。
 
 **已按初审意见整改。** 普通 EOCD 磁盘字段不再忽略；POSIX 删除 check-then-rename，Windows/Linux/macOS 使用原生不覆盖重命名，其它平台 fail closed。
 
@@ -43,9 +43,9 @@ bytes -> content sniff -> ZIP/TAR parser -> path and budget policy
 | 递归审计 | 内容优先发现内层 ZIP/TAR，全局累计预算 | 压缩或未知内层 fail closed |
 | 安全提取 | 完整内存解码后写同级暂存目录，原生不覆盖重命名 | 无原子原语的平台 fail closed |
 
-**支持范围**：单卷 ZIP32/64、Stored/Deflate、USTAR/PAX/GNU TAR、ZIP/TAR 递归组合、JSON 策略、SARIF 与根归档安全提取。
+**支持范围**：单卷 ZIP32/64、Stored/Deflate、USTAR/PAX/GNU TAR、ZIP/TAR 递归审计与安全提取、JSON 策略和 SARIF。
 
-**明确不建模**：分卷 ZIP、ZipCrypto/AES、gzip 压缩 TAR、7z/RAR 解包、递归展开内层归档、杀毒扫描和通用解压 API。
+**明确不建模**：分卷 ZIP、ZipCrypto/AES、gzip 压缩 TAR、7z/RAR 解包、杀毒扫描和通用解压 API。
 
 ## 四、交付与生态
 
@@ -63,12 +63,12 @@ bytes -> content sniff -> ZIP/TAR parser -> path and budget policy
 
 | 怎么验 | 通过标准 |
 | --- | --- |
-| `moon test --target native --deny-warn` | 68/68 通过：多磁盘、格式、安全、递归、策略、SARIF、提取与回滚 |
+| `moon test --target native --deny-warn` | 73/73 通过：多磁盘、格式、安全、递归、策略、SARIF、提取与回滚 |
 | `moon check --target js/wasm-gc --deny-warn` | 两个目标严格警告检查通过 |
-| `moon package --list` | 生成 `Ljh684-moonarchive_guard-0.1.1.zip`，清单包含核心、CLI、策略和文档 |
+| `moon package --list` | 生成 `Ljh684-moonarchive_guard-0.1.2.zip`，清单包含核心、CLI、策略和文档 |
 | `archive.zip --policy policies/strict.json` | 策略生效，命令行参数可覆盖 |
 | `archive.zip --recursive --sarif` | 内层审计与全局预算结果生成 SARIF 2.1.0 |
-| `archive.zip --extract <new-dir>` | 只提交批准文件；失败清理暂存；已有目录绝不替换 |
-| `.\scripts\acceptance.ps1` | 一键执行双后端检查、68 测试、打包与 CLI 冒烟 |
+| `archive.zip --recursive --extract <new-dir>` | 展开已审计内层文件；失败清理暂存；已有目录绝不替换 |
+| `.\scripts\acceptance.ps1` | 一键执行双后端检查、73 测试、打包与 CLI 冒烟 |
 
 **材料**：[README](https://github.com/Ljh684/moonarchive_guard/blob/main/README.md)、[整改说明](https://github.com/Ljh684/moonarchive_guard/blob/main/docs/REJECTION_RESPONSE.md)、[验收清单](https://github.com/Ljh684/moonarchive_guard/blob/main/docs/ACCEPTANCE.md)、[复审说明](https://github.com/Ljh684/moonarchive_guard/blob/main/docs/REVIEW_RESPONSE.md)、[提取模型](https://github.com/Ljh684/moonarchive_guard/blob/main/docs/extraction.md)、[SARIF 接入](https://github.com/Ljh684/moonarchive_guard/blob/main/docs/sarif.md) 与仓库 CI 记录。
