@@ -39,6 +39,7 @@ archive_guard_rename_noreplace(moonbit_bytes_t old_path,
 #else
 #include <errno.h>
 #include <stdio.h>
+#include <unistd.h>
 
 #if defined(__linux__)
 #include <fcntl.h>
