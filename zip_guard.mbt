@@ -211,7 +211,15 @@ fn parse_zip_directory(data : Bytes, eocd : Int) -> ZipDirectoryInfo? {
     None
   } else if legacy_count == 0xFFFF || legacy_size == 0xFFFF_FFFFL ||
     legacy_offset == 0xFFFF_FFFFL {
-    parse_zip64_directory(data, eocd)
+    match parse_zip64_directory(data, eocd) {
+      Some(info) => Some({
+        ..info,
+        multi_disk: info.multi_disk ||
+          (disk != 0 && disk != 0xFFFF) ||
+          (central_disk != 0 && central_disk != 0xFFFF),
+      })
+      None => None
+    }
   } else {
     Some({
       entry_count: legacy_count.to_int64(),

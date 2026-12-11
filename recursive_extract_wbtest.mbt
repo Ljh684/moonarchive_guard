@@ -70,3 +70,70 @@ test "recursive extraction JSON lists flattened paths without contents" {
   assert_eq(json.contains("\"path\": \"inner.zip!/a.txt\""), true)
   assert_eq(json.contains("hello"), false)
 }
+
+///|
+test "recursive extraction blocks exact flattened-path collisions" {
+  let output = test_recursive_output_state()
+  let findings : Array[Finding] = []
+  assert_eq(register_recursive_output(output, "a.txt", findings), true)
+  assert_eq(register_recursive_output(output, "a.txt", findings), false)
+  assert_eq(
+    findings.any(
+      item => item.code == "RECURSIVE_OUTPUT_COLLISION",
+    ),
+    true,
+  )
+}
+
+///|
+test "recursive extraction blocks case-folded flattened collisions" {
+  let output = test_recursive_output_state()
+  let findings : Array[Finding] = []
+  assert_eq(register_recursive_output(output, "A.txt", findings), true)
+  assert_eq(register_recursive_output(output, "a.txt", findings), false)
+  assert_eq(
+    findings.any(
+      item => item.code == "RECURSIVE_OUTPUT_CASE_COLLISION",
+    ),
+    true,
+  )
+}
+
+///|
+test "recursive extraction blocks file-directory output conflicts" {
+  let output = test_recursive_output_state()
+  let findings : Array[Finding] = []
+  assert_eq(register_recursive_output(output, "x", findings), true)
+  assert_eq(register_recursive_output(output, "x/y.txt", findings), false)
+  assert_eq(
+    findings.any(
+      item => item.code == "RECURSIVE_FILE_DIR_CONFLICT",
+    ),
+    true,
+  )
+}
+
+///|
+fn test_recursive_output_state() -> RecursiveOutputState {
+  {
+    exact_files: Map([]),
+    folded_files: Map([]),
+    exact_dirs: Map([]),
+    folded_dirs: Map([]),
+  }
+}
+
+///|
+test "recursive extraction rejects the reserved nested delimiter" {
+  let outer = nested_zip_fixture([
+    ("literal.zip!/note.txt", b"literal"),
+  ])
+  let extraction = extract_recursive_archive(outer)
+  assert_eq(extraction.is_safe(), false)
+  assert_eq(
+    extraction.findings.any(
+      item => item.code == "RECURSIVE_RESERVED_DELIMITER",
+    ),
+    true,
+  )
+}

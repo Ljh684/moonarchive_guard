@@ -12,7 +12,7 @@ moon check --target wasm-gc --deny-warn
 
 通过标准：
 
-- Native 73/73 测试通过；
+- Native 80/80 测试通过；
 - JS 与 Wasm-GC 严格警告检查通过；
 - Native 测试覆盖临时目录中的真实原子提交与失败回滚。
 

@@ -45,12 +45,13 @@ mooncakes.io 检索，未见同名、同职责的归档安全预检项目。
 - SARIF 2.1.0 输出和 GitHub Code Scanning 兼容结果；
 - 仅解码 `extraction_plan` 批准文件的内存 safe extraction adapter；
 - 递归展开安全内层 ZIP/TAR 的批准文件；
+- 递归输出命名空间的精确/大小写/文件目录冲突检查；
 - 写入全新目录且拒绝覆盖的 Native CLI 提取；
 - 同级暂存目录、原子不覆盖切换和失败回滚；
 - 嵌套深度、归档数量、全局条目数与累计解压量预算；
 - Native CLI、稳定 JSON、CI 退出码；
 - ZIP/TAR 自动格式识别；
-- Native/JS/Wasm-GC 三后端编译和 73 个安全测试。
+- Native/JS/Wasm-GC 三后端编译和 80 个安全测试。
 
 ## 技术方案
 

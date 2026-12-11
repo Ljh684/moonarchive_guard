@@ -46,6 +46,7 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 输出 SARIF 2.1.0，可直接上传到 GitHub Code Scanning；
 - 提供内存 safe extraction adapter，只返回 `extraction_plan` 中的文件；
 - 递归提取把内层批准文件展开为 `outer.zip!/inner.tar!/file` 逻辑路径；
+- 递归输出阻断精确同名、大小写同名、文件/目录冲突及保留分隔符伪装；
 - CLI 先写同级暂存目录，成功后原子切换为正式目录；
 - 不覆盖已有目标；写入失败会递归清理暂存目录；
 - 普通 EOCD、ZIP64 locator 和 ZIP64 EOCD 的磁盘字段只要表明多磁盘就阻断；
@@ -154,7 +155,7 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前共有 73 个测试，覆盖递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
+当前共有 80 个测试，覆盖递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
 SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、

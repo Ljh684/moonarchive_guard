@@ -239,3 +239,46 @@ test "ZIP64 EOCD disk fields block" {
     true,
   )
 }
+
+///|
+test "ZIP64 still checks legacy EOCD disk number" {
+  let data = zip64_fixture("safe.txt", b"safe")
+  let bytes = data.to_fixedarray()
+  let eocd = find_eocd(data).unwrap()
+  bytes[eocd + 4] = b'\x01'
+  bytes[eocd + 5] = b'\x00'
+  let report = inspect_zip(Bytes::from_array(bytes))
+  assert_eq(report.is_safe(), false)
+  assert_eq(
+    report.findings.any(item => item.code == "ZIP_MULTIDISK_UNSUPPORTED"),
+    true,
+  )
+}
+
+///|
+test "ZIP64 still checks legacy central-directory start disk" {
+  let data = zip64_fixture("safe.txt", b"safe")
+  let bytes = data.to_fixedarray()
+  let eocd = find_eocd(data).unwrap()
+  bytes[eocd + 6] = b'\x01'
+  bytes[eocd + 7] = b'\x00'
+  let report = inspect_zip(Bytes::from_array(bytes))
+  assert_eq(report.is_safe(), false)
+  assert_eq(
+    report.findings.any(item => item.code == "ZIP_MULTIDISK_UNSUPPORTED"),
+    true,
+  )
+}
+
+///|
+test "valid ZIP64 legacy disk sentinels do not cause a false block" {
+  let data = zip64_fixture("safe.txt", b"safe")
+  let bytes = data.to_fixedarray()
+  let eocd = find_eocd(data).unwrap()
+  bytes[eocd + 4] = b'\xFF'
+  bytes[eocd + 5] = b'\xFF'
+  bytes[eocd + 6] = b'\xFF'
+  bytes[eocd + 7] = b'\xFF'
+  let report = inspect_zip(Bytes::from_array(bytes))
+  assert_eq(report.is_safe(), true)
+}

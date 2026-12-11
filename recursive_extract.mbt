@@ -9,6 +9,89 @@ pub(all) struct RecursiveExtractionReport {
 }
 
 ///|
+priv struct RecursiveOutputState {
+  exact_files : Map[String, String]
+  folded_files : Map[String, String]
+  exact_dirs : Map[String, Unit]
+  folded_dirs : Map[String, Unit]
+}
+
+///|
+fn register_recursive_output(
+  output : RecursiveOutputState,
+  path : String,
+  findings : Array[Finding]
+) -> Bool {
+  match output.exact_files.get(path) {
+    Some(previous) => {
+      findings.push(
+        finding(
+          "RECURSIVE_OUTPUT_COLLISION",
+          Blocking,
+          path,
+          "Flattened output path collides with " + previous + ".",
+        ),
+      )
+      return false
+    }
+    None => ()
+  }
+  let folded = path.to_lower()
+  match output.folded_files.get(folded) {
+    Some(previous) => {
+      findings.push(
+        finding(
+          "RECURSIVE_OUTPUT_CASE_COLLISION",
+          Blocking,
+          path,
+          "Flattened output path collides after case folding with " + previous + ".",
+        ),
+      )
+      return false
+    }
+    None => ()
+  }
+  if output.exact_dirs.contains(path) || output.folded_dirs.contains(folded) {
+    findings.push(
+      finding(
+        "RECURSIVE_FILE_DIR_CONFLICT",
+        Blocking,
+        path,
+        "Flattened file path is already used as a parent directory.",
+      ),
+    )
+    return false
+  }
+  let parts = path.split("/").collect()
+  let mut parent = ""
+  for index in 0..<(parts.length() - 1) {
+    parent = if parent == "" {
+      parts[index].to_owned()
+    } else {
+      parent + "/" + parts[index].to_owned()
+    }
+    let folded_parent = parent.to_lower()
+    if output.exact_files.contains(parent) ||
+      output.folded_files.contains(folded_parent) {
+      findings.push(
+        finding(
+          "RECURSIVE_FILE_DIR_CONFLICT",
+          Blocking,
+          path,
+          "Flattened file path has a parent that is already a file.",
+        ),
+      )
+      return false
+    }
+    output.exact_dirs.set(parent, ())
+    output.folded_dirs.set(folded_parent, ())
+  }
+  output.exact_files.set(path, path)
+  output.folded_files.set(folded, path)
+  true
+}
+
+///|
 pub fn RecursiveExtractionReport::is_safe(
   self : RecursiveExtractionReport
 ) -> Bool {
@@ -59,7 +142,8 @@ fn collect_recursive_files(
   limits : Limits,
   files : Array[ExtractedFile],
   findings : Array[Finding],
-  state : Array[Int64]
+  state : Array[Int64],
+  output : RecursiveOutputState
 ) -> Unit {
   for entry in report.entries {
     if entry.kind != "file" ||
@@ -92,6 +176,17 @@ fn collect_recursive_files(
       }
     }
     let logical_path = prefix + entry.normalized_path
+    if entry.normalized_path.contains("!/") {
+      findings.push(
+        finding(
+          "RECURSIVE_RESERVED_DELIMITER",
+          Blocking,
+          logical_path,
+          "Entry path contains the reserved nested-output delimiter '!/'.",
+        ),
+      )
+      continue
+    }
     match nested_kind_from_content(decoded) {
       Some(NestedZip) | Some(NestedTar) => {
         if depth + 1 > limits.max_nested_depth {
@@ -126,6 +221,7 @@ fn collect_recursive_files(
               files,
               findings,
               state,
+              output,
             )
           }
         }
@@ -162,10 +258,12 @@ fn collect_recursive_files(
             return
           }
           state[0] = next_size
-          files.push({
-            path: logical_path,
-            data: decoded,
-          })
+          if register_recursive_output(output, logical_path, findings) {
+            files.push({
+              path: logical_path,
+              data: decoded,
+            })
+          }
         }
       }
     }
@@ -196,6 +294,12 @@ pub fn extract_recursive_archive(
   let files : Array[ExtractedFile] = []
   let findings : Array[Finding] = []
   let state : Array[Int64] = [0L]
+  let output : RecursiveOutputState = {
+    exact_files: Map([]),
+    folded_files: Map([]),
+    exact_dirs: Map([]),
+    folded_dirs: Map([]),
+  }
   collect_recursive_files(
     data,
     audit.root,
@@ -205,6 +309,7 @@ pub fn extract_recursive_archive(
     files,
     findings,
     state,
+    output,
   )
   {
     audit,

@@ -38,4 +38,22 @@ moon check --target wasm-gc --deny-warn
 moon package
 ```
 
-当前结果：Native 73/73 通过，JS/Wasm-GC 严格检查通过。
+## 第二次初审追加整改
+
+### ZIP64 普通 EOCD 磁盘标记
+
+ZIP64 路径现在仍会检查普通 EOCD 的 disk number 和 central-directory start disk。
+除规范的 `0xFFFF` 哨兵外，任何非零值都阻断。
+
+### 递归展开同名输出
+
+递归提取增加独立输出命名空间：
+
+- 精确同名 `RECURSIVE_OUTPUT_COLLISION`；
+- 大小写同名 `RECURSIVE_OUTPUT_CASE_COLLISION`；
+- 文件/目录前缀冲突 `RECURSIVE_FILE_DIR_CONFLICT`；
+- 原始路径包含保留分隔符 `!/` 时 `RECURSIVE_RESERVED_DELIMITER`。
+
+新增 7 个针对第二次驳回意见的回归测试，包括 ZIP64 合法 `0xFFFF` 哨兵不误报。
+
+当前结果：Native 80/80 通过，JS/Wasm-GC 严格检查通过。

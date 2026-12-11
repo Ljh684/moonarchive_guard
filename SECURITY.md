@@ -37,3 +37,7 @@ adapter creates a destination. Files are staged in a sibling directory and
 committed with a no-replace rename. Any write failure removes the staging tree,
 so an incomplete destination is never exposed. Symlinks are not extracted, and
 file/directory prefix conflicts fail closed.
+
+Recursive extraction validates the flattened output namespace after joining
+`!/` routes. Exact collisions, case-folded collisions, file/directory prefix
+conflicts, and literal `!/` entry paths are blocking.
