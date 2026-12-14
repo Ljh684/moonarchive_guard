@@ -116,9 +116,7 @@ pub fn inspect_archive(
   match sniff_archive(data) {
     SniffZip => inspect_zip(data, limits~)
     SniffTar => inspect_tar(data, limits~)
-    SniffGzip => unknown_archive(
-      "Compressed streams must be decompressed with bounded output before inspection.",
-    )
+    SniffGzip => inspect_gzip_tar(data, limits)
     SniffSevenZip | SniffRar | SniffBzip2 | SniffXz => unknown_archive(
       "Archive format is recognized but unsupported by this version.",
     )

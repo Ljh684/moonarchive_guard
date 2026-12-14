@@ -46,12 +46,13 @@ mooncakes.io 检索，未见同名、同职责的归档安全预检项目。
 - 仅解码 `extraction_plan` 批准文件的内存 safe extraction adapter；
 - 递归展开安全内层 ZIP/TAR 的批准文件；
 - 递归输出命名空间的精确/大小写/文件目录冲突检查；
+- 有界 gzip 压缩 TAR 解码、CRC/ISIZE 校验与输出上限；
 - 写入全新目录且拒绝覆盖的 Native CLI 提取；
 - 同级暂存目录、原子不覆盖切换和失败回滚；
 - 嵌套深度、归档数量、全局条目数与累计解压量预算；
 - Native CLI、稳定 JSON、CI 退出码；
 - ZIP/TAR 自动格式识别；
-- Native/JS/Wasm-GC 三后端编译和 80 个安全测试。
+- Native/JS/Wasm-GC 三后端编译和 87 个安全测试。
 
 ## 技术方案
 
@@ -117,5 +118,5 @@ MoonBit 正在补齐网络、数据库、文档和存储生态。只要应用会
 - **安全规则误报**：所有限制可配置，并明确区分 Warning 与 Blocking；
 - **平台差异**：Windows/Linux/macOS 使用原生原子不覆盖重命名；其它平台直接 fail closed；
 - **一个月范围过大**：安全提取仅支持 Stored/Deflate ZIP 和普通 TAR 文件；递归仅支持可审计的 ZIP/TAR，
-  多磁盘 ZIP 和压缩嵌套归档仍 fail closed；
+  多磁盘 ZIP 和 bzip2/xz 压缩嵌套包仍 fail closed；
 - **安全结论被误解**：README 明确本项目不是杀毒软件，也不替代受审计的解压实现。

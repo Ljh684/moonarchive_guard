@@ -36,7 +36,8 @@ test "policy parses explicit limits and booleans" {
     #|  "max_total_entries": 100,
     #|  "max_total_uncompressed_bytes": 8192,
     #|  "max_sniff_entry_bytes": 512,
-    #|  "max_total_sniff_bytes": 2048
+    #|  "max_total_sniff_bytes": 2048,
+    #|  "max_compressed_stream_bytes": 2048
     #|}
   let policy = Policy::from_json(text) catch {
     PolicyError(message) => abort(message)
@@ -49,6 +50,7 @@ test "policy parses explicit limits and booleans" {
   assert_eq(policy.limits.max_nested_depth, 2)
   assert_eq(policy.limits.max_nested_archives, 5)
   assert_eq(policy.limits.max_total_sniff_bytes, 2048L)
+  assert_eq(policy.limits.max_compressed_stream_bytes, 2048L)
 }
 
 ///|

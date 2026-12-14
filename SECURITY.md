@@ -12,9 +12,13 @@ public issue with a working exploit. Include:
 - the actual report or CLI output.
 
 Unknown or unsupported archive structures must fail closed. Multi-disk ZIP,
-encrypted entries, global PAX metadata, compressed TAR, malformed headers, and
+encrypted entries, global PAX metadata, bzip2/xz compressed TAR, malformed headers, and
 inconsistent central/local ZIP metadata are currently treated as blocking
 conditions.
+
+gzip TAR decompression is streaming and bounded by `max_compressed_stream_bytes`;
+the decoder verifies gzip CRC-32 and ISIZE before decompressed bytes are
+accepted as TAR.
 
 Recursive audit opens only supported, non-blocked nested ZIP/TAR entries. It
 applies depth, archive-count, entry-count, and cumulative uncompressed-size

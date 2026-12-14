@@ -21,6 +21,7 @@ fn usage() -> String {
     #|  --max-total-size <bytes> Global uncompressed byte budget
     #|  --max-sniff-size <bytes> Per-file content-sniff budget
     #|  --max-total-sniff <bytes> Total content-sniff byte budget
+    #|  --max-gzip-size <bytes> Bounded gzip decompressed-byte limit
     #|  --strict                Treat warnings as a failing result
     #|  --help                  Show this help
   text
@@ -382,6 +383,18 @@ fn main {
         }
         _ => {
           println("Invalid --max-total-sniff value.")
+          return
+        }
+      }
+      index = index + 2
+    } else if arg == "--max-gzip-size" && index + 1 < args.length() {
+      match parse_int64_arg(args[index + 1]) {
+        Some(value) if value > 0L => limits = {
+          ..limits,
+          max_compressed_stream_bytes: value,
+        }
+        _ => {
+          println("Invalid --max-gzip-size value.")
           return
         }
       }

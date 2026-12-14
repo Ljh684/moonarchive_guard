@@ -15,5 +15,6 @@
   "max_total_entries": 20000,
   "max_total_uncompressed_bytes": 1073741824,
   "max_sniff_entry_bytes": 4194304,
-  "max_total_sniff_bytes": 16777216
+  "max_total_sniff_bytes": 16777216,
+  "max_compressed_stream_bytes": 134217728
 }

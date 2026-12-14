@@ -149,7 +149,7 @@ pub fn extract_archive(
       !archive.extraction_plan.contains(entry.normalized_path) {
       continue
     }
-    match extract_nested_payload(data, archive, entry) {
+    match extract_nested_payload(data, archive, entry, limits) {
       Some(decoded) => {
         extracted_bytes = extracted_bytes + decoded.length().to_int64()
         files.push({

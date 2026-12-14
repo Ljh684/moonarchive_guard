@@ -214,14 +214,26 @@ fn extract_zip_payload(data : Bytes, entry : Entry) -> Bytes? {
 fn extract_nested_payload(
   parent_data : Bytes,
   parent_report : Report,
-  entry : Entry
+  entry : Entry,
+  limits : Limits
 ) -> Bytes? {
   if entry.kind != "file" || entry.normalized_path == "" {
     return None
   }
-  if parent_report.format == "tar" {
+  if parent_report.format == "tar" || parent_report.format == "tar.gz" {
+    let tar_data = if parent_report.format == "tar.gz" {
+      match gunzip_bounded(
+        parent_data,
+        limits.max_compressed_stream_bytes,
+      ) {
+        GzipDecoded(value) => value
+        _ => return None
+      }
+    } else {
+      parent_data
+    }
     let payload_offset = entry.local_header_offset.to_int() + 512
-    read_bytes(parent_data, payload_offset, entry.uncompressed_size.to_int())
+    read_bytes(tar_data, payload_offset, entry.uncompressed_size.to_int())
   } else if parent_report.format == "zip" {
     extract_zip_payload(parent_data, entry)
   } else {
@@ -260,11 +272,20 @@ fn add_global_warning_once(
 }
 
 ///|
-fn nested_kind_from_content(data : Bytes) -> NestedKind? {
+fn nested_kind_from_content(data : Bytes, limits : Limits) -> NestedKind? {
   match sniff_archive(data) {
     SniffZip => Some(NestedZip)
     SniffTar => Some(NestedTar)
-    SniffGzip | SniffBzip2 | SniffXz => Some(NestedCompressed)
+    SniffGzip =>
+      match gunzip_bounded(data, limits.max_compressed_stream_bytes) {
+        GzipDecoded(uncompressed) =>
+          match sniff_archive(uncompressed) {
+            SniffTar => Some(NestedTar)
+            _ => Some(NestedCompressed)
+          }
+        _ => Some(NestedCompressed)
+      }
+    SniffBzip2 | SniffXz => Some(NestedCompressed)
     SniffSevenZip | SniffRar => Some(NestedUnsupported)
     SniffUnknown => None
   }
@@ -361,7 +382,7 @@ fn audit_children(
     } else {
       prefix + "!/" + entry.normalized_path
     }
-    let child_data = match extract_nested_payload(data, report, entry) {
+    let child_data = match extract_nested_payload(data, report, entry, limits) {
       Some(value) => value
       None => {
         if explicit_archive_ext {
@@ -377,7 +398,7 @@ fn audit_children(
         continue
       }
     }
-    let kind = match nested_kind_from_content(child_data) {
+    let kind = match nested_kind_from_content(child_data, limits) {
       Some(value) => value
       None => {
         if explicit_archive_ext {
@@ -478,7 +499,7 @@ fn audit_children(
             "Cumulative archive entries exceed the global limit.",
           )
         } else {
-          match extract_nested_payload(data, report, entry) {
+          match extract_nested_payload(data, report, entry, limits) {
             Some(child_data) => {
               if child_data.length().to_int64() != entry.uncompressed_size {
                 let nested_report = {

@@ -161,7 +161,7 @@ fn collect_recursive_files(
       )
       return
     }
-    let decoded = match extract_nested_payload(data, report, entry) {
+    let decoded = match extract_nested_payload(data, report, entry, limits) {
       Some(value) => value
       None => {
         findings.push(
@@ -187,7 +187,7 @@ fn collect_recursive_files(
       )
       continue
     }
-    match nested_kind_from_content(decoded) {
+    match nested_kind_from_content(decoded, limits) {
       Some(NestedZip) | Some(NestedTar) => {
         if depth + 1 > limits.max_nested_depth {
           findings.push(

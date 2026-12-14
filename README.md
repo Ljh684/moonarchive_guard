@@ -39,6 +39,7 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 校验本地文件名、压缩方法和 payload 范围；
 - 对嵌套归档和可执行文件给出警告，可将嵌套归档设为强制阻断；
 - 根据文件签名识别 ZIP/TAR，不依赖扩展名；
+- 流式解码 gzip 压缩 TAR，校验 CRC/ISIZE 并执行解压字节上限；
 - 对无扩展名、错误扩展名和伪装的嵌套归档继续递归审计；
 - 递归审计安全 ZIP/TAR 内的 ZIP/TAR，并限制深度、数量、总条目和总解压量；
 - 递归模式下使用 `moonbit-community/flate` 做有界内存解压和 CRC 校验；
@@ -55,7 +56,7 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 配置优先级固定为“命令行 > 策略文件 > 默认值”；
 - Native、JavaScript 和 Wasm-GC 后端均可编译，核心库不执行 I/O。
 
-多磁盘 ZIP、全局 PAX 头和压缩 TAR 目前会被明确拒绝，不会被静默放行。
+多磁盘 ZIP、全局 PAX 头、加密 ZIP 以及 bzip2/xz 压缩 TAR 会被明确拒绝。
 压缩形式的嵌套归档也会 fail closed，必须先通过受控解压器展开。
 
 ## 快速使用
@@ -85,8 +86,10 @@ CLI：
 ```bash
 moon run cmd/main --target native -- archive.zip
 moon run cmd/main --target native -- archive.tar
+moon run cmd/main --target native -- archive.tar.gz --json
 moon run cmd/main --target native -- archive.zip --recursive
 moon run cmd/main --target native -- archive.tar --recursive --json
+moon run cmd/main --target native -- archive.tar.gz --max-gzip-size 268435456
 moon run cmd/main --target native -- archive.zip --recursive --max-total-sniff 67108864
 moon run cmd/main --target native -- archive.zip --policy policies/strict.json
 moon run cmd/main --target native -- archive.zip --recursive --sarif > moonarchive.sarif
@@ -143,6 +146,7 @@ GitHub Code Scanning 上传示例见 [docs/sarif.md](docs/sarif.md)。
 | 全局最大解压量 | 2 GiB |
 | 单文件内容嗅探上限 | 16 MiB |
 | 总内容嗅探上限 | 64 MiB |
+| gzip 解压输出上限 | 256 MiB |
 
 这些值不是安全常数。生产调用方应根据应用场景收紧限制。
 
@@ -155,7 +159,7 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前共有 80 个测试，覆盖递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
+当前共有 87 个测试，覆盖 gzip TAR、递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
 SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
@@ -176,6 +180,7 @@ policy.mbt              JSON 策略 schema 与校验
 sarif.mbt               SARIF 2.1.0 规则与结果输出
 safe_extract.mbt        批准文件解码与内存提取适配器
 recursive_extract.mbt   内层批准文件递归展开
+gzip_guard.mbt          有界 gzip TAR 解码和封装
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
 cmd/main/rename_native.c Windows/Linux 原子不覆盖重命名
@@ -186,6 +191,7 @@ policy_wbtest.mbt
 sarif_wbtest.mbt
 safe_extract_wbtest.mbt
 recursive_extract_wbtest.mbt
+gzip_guard_wbtest.mbt
 cmd/main/main_wbtest.mbt 原子提交与失败回滚测试
 policies/strict.json    严格策略示例
 docs/proposal.zh-CN.md  黑客松申报书
@@ -197,7 +203,7 @@ docs/landscape.md       选题去重与生态边界
 - 不做病毒扫描；
 - 不声称能安全解码所有恶意文件；
 - 不负责执行解压；
-- 当前不处理多磁盘/分卷 ZIP、加密 ZIP、全局 PAX、压缩 TAR 或压缩嵌套归档；
+- 当前不处理多磁盘/分卷 ZIP、加密 ZIP、全局 PAX、bzip2/xz 压缩 TAR；
 - 内容嗅探只识别已实现签名的 ZIP、TAR、gzip、7z、RAR、bzip2 和 xz；
 - 当前只支持 JSON 策略，不支持 TOML；
 - 可执行文件检查只是风险提示，不是内容信任结论。

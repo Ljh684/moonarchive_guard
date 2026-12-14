@@ -139,6 +139,9 @@ fn validate_policy(limits : Limits) -> Unit raise PolicyError {
   if limits.max_total_sniff_bytes < 0L {
     raise PolicyError("max_total_sniff_bytes must be non-negative.")
   }
+  if limits.max_compressed_stream_bytes <= 0L {
+    raise PolicyError("max_compressed_stream_bytes must be positive.")
+  }
   if limits.max_entries > limits.max_total_entries {
     raise PolicyError("max_entries cannot exceed max_total_entries.")
   }
@@ -182,6 +185,7 @@ pub fn Policy::from_json(text : String) -> Policy raise PolicyError {
     "max_total_uncompressed_bytes",
     "max_sniff_entry_bytes",
     "max_total_sniff_bytes",
+    "max_compressed_stream_bytes",
   ]
   for key in object.keys() {
     if !allowed.contains(key) {
@@ -274,6 +278,11 @@ pub fn Policy::from_json(text : String) -> Policy raise PolicyError {
       "max_total_sniff_bytes",
       defaults.max_total_sniff_bytes,
     ),
+    max_compressed_stream_bytes: policy_int64(
+      object,
+      "max_compressed_stream_bytes",
+      defaults.max_compressed_stream_bytes,
+    ),
   }
   validate_policy(limits)
   { schema, limits }
@@ -323,6 +332,10 @@ pub fn Policy::to_json(self : Policy) -> String {
     (
       "max_total_sniff_bytes",
       @json.to_json(self.limits.max_total_sniff_bytes),
+    ),
+    (
+      "max_compressed_stream_bytes",
+      @json.to_json(self.limits.max_compressed_stream_bytes),
     ),
   ]) |> @json.to_json
   object.stringify(indent=2)

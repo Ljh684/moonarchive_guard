@@ -25,6 +25,6 @@ JSON 策略严格拒绝未知字段，命令行覆盖优先级固定。
 
 - 不是杀毒软件；
 - 不实现 ZIP64 分卷；
-- 不实现 gzip 压缩 TAR；
+- 支持有界 gzip 压缩 TAR；bzip2/xz 压缩包仍 fail closed；
 - 安全提取可选递归展开已审计的 ZIP/TAR，其它嵌套格式仍 fail closed；
 - 无原生原子不覆盖重命名原语的平台直接 fail closed，不使用 check-then-rename。

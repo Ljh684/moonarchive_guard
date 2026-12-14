@@ -12,7 +12,7 @@ moon check --target wasm-gc --deny-warn
 
 通过标准：
 
-- Native 80/80 测试通过；
+- Native 87/87 测试通过；
 - JS 与 Wasm-GC 严格警告检查通过；
 - Native 测试覆盖临时目录中的真实原子提交与失败回滚。
 
@@ -24,7 +24,7 @@ moon package --list
 
 通过标准：
 
-- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.2.zip`；
+- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.3.zip`；
 - 包内包含核心库、CLI、策略示例、测试和文档。
 
 ## 3. CLI 与配置

@@ -80,6 +80,7 @@ pub(all) struct Limits {
   max_total_uncompressed_bytes : Int64
   max_sniff_entry_bytes : Int64
   max_total_sniff_bytes : Int64
+  max_compressed_stream_bytes : Int64
 }
 pub fn Limits::default() -> Self
 
