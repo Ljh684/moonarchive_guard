@@ -56,4 +56,12 @@ ZIP64 路径现在仍会检查普通 EOCD 的 disk number 和 central-directory 
 
 新增 7 个针对第二次驳回意见的回归测试，包括 ZIP64 合法 `0xFFFF` 哨兵不误报。
 
-当前结果：Native 87/87 通过，JS/Wasm-GC 严格检查通过。
+当前结果：Native 92/92 通过，JS/Wasm-GC 严格检查通过。
+
+## 验收加固：官方压缩后端迁移
+
+- 移除已弃用的 `moonbit-community/flate@0.2.0` 依赖，改用 MoonBit 官方
+  `moonbitlang/core/compress/flate` 与 `compress/gzip`；
+- 项目内实现并验证 IEEE CRC-32，ZIP 条目解压后继续执行长度与 CRC 双重校验；
+- gzip 解压支持精确输出上限、CRC/ISIZE 校验，并拒绝成员后的尾随字节；
+- 新增 gzip 精确边界、尾随字节、CRC 标准向量、Deflate ZIP 提取和 CRC 失败回归测试。

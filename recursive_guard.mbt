@@ -136,38 +136,15 @@ fn inflate_bounded(compressed : Bytes, output_limit : Int) -> Bytes? {
   if output_limit < 0 {
     return None
   }
-  let inflater = @flate.Inflater::new()
-  let output = Buffer()
-  let chunk = FixedArray::make(8192, b'\x00')
-  let mut consumed = 0
-  while true {
-    let step = @flate.Inflater::step(
-      inflater,
-      compressed[consumed:],
-      chunk.mut_view(),
-    ) catch {
-      _ => return None
-    }
-    let (status, taken, produced) = step
-    consumed = consumed + taken
-    if produced > 0 {
-      if output.length() + produced > output_limit {
-        return None
-      }
-      for index in 0..<produced {
-        output.write_byte(chunk[index])
-      }
-    }
-    match status {
-      @flate.Done => return Some(output.to_bytes())
-      @flate.NeedMoreInput => return None
-      @flate.NeedMoreOutput => ()
-    }
-    if taken == 0 && produced == 0 {
-      return None
-    }
+  let decoder = @flate.Decompressor::Decompressor()
+  let decoded = decoder.decompress(
+    compressed,
+    mode=Exact,
+    max_output_bytes=output_limit,
+  ) catch {
+    _ => return None
   }
-  None
+  Some(decoded.data)
 }
 
 ///|
@@ -203,7 +180,7 @@ fn extract_zip_payload(data : Bytes, entry : Entry) -> Bytes? {
       if value.length().to_int64() != entry.uncompressed_size {
         return None
       }
-      let crc = @checksum.crc32(value).to_uint64().reinterpret_as_int64()
+      let crc = crc32(value).to_uint64().reinterpret_as_int64()
       if crc == entry.crc32 { Some(value) } else { None }
     }
     None => None

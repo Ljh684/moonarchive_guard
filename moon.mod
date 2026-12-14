@@ -11,7 +11,7 @@
 
 name = "Ljh684/moonarchive_guard"
 
-version = "0.1.3"
+version = "0.1.4"
 
 readme = "README.md"
 
@@ -27,5 +27,4 @@ description = "Preflight security and resource limits for archives before extrac
 
 import {
   "moonbitlang/x@0.5.5",
-  "moonbit-community/flate@0.2.0",
 }

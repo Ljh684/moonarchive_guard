@@ -42,7 +42,7 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 流式解码 gzip 压缩 TAR，校验 CRC/ISIZE 并执行解压字节上限；
 - 对无扩展名、错误扩展名和伪装的嵌套归档继续递归审计；
 - 递归审计安全 ZIP/TAR 内的 ZIP/TAR，并限制深度、数量、总条目和总解压量；
-- 递归模式下使用 `moonbit-community/flate` 做有界内存解压和 CRC 校验；
+- 递归模式使用 MoonBit 官方 `compress/flate` 做有界内存解压，并以本地 IEEE CRC-32 校验条目；
 - 输出确定性的文本或 JSON 报告，以及归一化后的提取计划；
 - 输出 SARIF 2.1.0，可直接上传到 GitHub Code Scanning；
 - 提供内存 safe extraction adapter，只返回 `extraction_plan` 中的文件；
@@ -152,6 +152,9 @@ GitHub Code Scanning 上传示例见 [docs/sarif.md](docs/sarif.md)。
 
 ## 本地开发
 
+需要包含 `moonbitlang/core/compress` 的 MoonBit 工具链；本轮使用
+`moon 0.1.20261207` 完成三后端验证。
+
 ```bash
 moon check --target native --deny-warn
 moon check --target js --deny-warn
@@ -159,7 +162,7 @@ moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
 ```
 
-当前共有 87 个测试，覆盖 gzip TAR、递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
+当前共有 92 个测试，覆盖 gzip TAR、Deflate ZIP 解码与 CRC、递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
 SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
@@ -181,6 +184,7 @@ sarif.mbt               SARIF 2.1.0 规则与结果输出
 safe_extract.mbt        批准文件解码与内存提取适配器
 recursive_extract.mbt   内层批准文件递归展开
 gzip_guard.mbt          有界 gzip TAR 解码和封装
+crc32.mbt               ZIP/gzip 共用 IEEE CRC-32 校验
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
 cmd/main/rename_native.c Windows/Linux 原子不覆盖重命名
@@ -192,6 +196,7 @@ sarif_wbtest.mbt
 safe_extract_wbtest.mbt
 recursive_extract_wbtest.mbt
 gzip_guard_wbtest.mbt
+checksum_wbtest.mbt
 cmd/main/main_wbtest.mbt 原子提交与失败回滚测试
 policies/strict.json    严格策略示例
 docs/proposal.zh-CN.md  黑客松申报书

@@ -1,27 +1,37 @@
 ///|
-fn nested_zip_fixture(files : Array[(String, Bytes)]) -> Bytes {
+fn nested_zip_fixture_with_method(
+  files : Array[(String, Bytes)],
+  compression_method : Int,
+  corrupt_crc : Bool
+) -> Bytes {
   let bytes : Array[Byte] = []
   let central_entries : Array[Byte] = []
   for item in files {
     let (path, data) = item
     let name = @utf8.encode(path)
-    let crc = @checksum.crc32(data).to_uint64().reinterpret_as_int64()
+    let compressed = if compression_method == 8 {
+      @flate.deflate_all(data)
+    } else {
+      data
+    }
+    let actual_crc = crc32(data).to_uint64().reinterpret_as_int64()
+    let crc = if corrupt_crc { actual_crc ^ 1L } else { actual_crc }
     let local_offset = bytes.length().to_int64()
     put_u32(bytes, 0x04034B50L)
     put_u16(bytes, 20)
     put_u16(bytes, 0x0800)
-    put_u16(bytes, 0)
+    put_u16(bytes, compression_method)
     put_u16(bytes, 0)
     put_u16(bytes, 0)
     put_u32(bytes, crc)
-    put_u32(bytes, data.length().to_int64())
+    put_u32(bytes, compressed.length().to_int64())
     put_u32(bytes, data.length().to_int64())
     put_u16(bytes, name.length())
     put_u16(bytes, 0)
     for value in name {
       bytes.push(value)
     }
-    for value in data {
+    for value in compressed {
       bytes.push(value)
     }
 
@@ -29,11 +39,11 @@ fn nested_zip_fixture(files : Array[(String, Bytes)]) -> Bytes {
     put_u16(central_entries, 20)
     put_u16(central_entries, 20)
     put_u16(central_entries, 0x0800)
-    put_u16(central_entries, 0)
+    put_u16(central_entries, compression_method)
     put_u16(central_entries, 0)
     put_u16(central_entries, 0)
     put_u32(central_entries, crc)
-    put_u32(central_entries, data.length().to_int64())
+    put_u32(central_entries, compressed.length().to_int64())
     put_u32(central_entries, data.length().to_int64())
     put_u16(central_entries, name.length())
     put_u16(central_entries, 0)
@@ -60,6 +70,21 @@ fn nested_zip_fixture(files : Array[(String, Bytes)]) -> Bytes {
   put_u32(bytes, central_offset)
   put_u16(bytes, 0)
   Bytes::from_iter(bytes.iter())
+}
+
+///|
+fn nested_zip_fixture(files : Array[(String, Bytes)]) -> Bytes {
+  nested_zip_fixture_with_method(files, 0, false)
+}
+
+///|
+fn nested_deflated_zip_fixture(files : Array[(String, Bytes)]) -> Bytes {
+  nested_zip_fixture_with_method(files, 8, false)
+}
+
+///|
+fn nested_deflated_bad_crc_fixture(files : Array[(String, Bytes)]) -> Bytes {
+  nested_zip_fixture_with_method(files, 8, true)
 }
 
 ///|
@@ -111,6 +136,31 @@ test "recursive audit inspects ZIP inside TAR" {
   let audit = audit_recursive(outer)
   assert_eq(audit.is_safe(), true)
   assert_eq(audit.nested[0].format, "zip")
+}
+
+///|
+test "safe extraction decodes deflated ZIP payload" {
+  let archive = nested_deflated_zip_fixture([
+    ("docs/readme.txt", b"bounded deflate payload"),
+  ])
+  let extraction = extract_archive(archive)
+  assert_eq(extraction.is_safe(), true)
+  assert_eq(extraction.files.length(), 1)
+  assert_eq(extraction.files[0].path, "docs/readme.txt")
+  assert_eq(extraction.files[0].data, b"bounded deflate payload")
+}
+
+///|
+test "deflated ZIP with mismatched CRC fails extraction" {
+  let archive = nested_deflated_bad_crc_fixture([
+    ("docs/readme.txt", b"bounded deflate payload"),
+  ])
+  let extraction = extract_archive(archive)
+  assert_eq(extraction.is_safe(), false)
+  assert_eq(
+    extraction.findings.any(item => item.code == "EXTRACTION_FAILED"),
+    true,
+  )
 }
 
 ///|

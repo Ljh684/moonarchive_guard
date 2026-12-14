@@ -10,16 +10,18 @@ fn gunzip_bounded(data : Bytes, output_limit : Int64) -> GzipDecodeResult {
   if output_limit < 0L || output_limit > 2_147_483_647L {
     return GzipInvalid
   }
-  let decoder = @gzip.Decoder::new()
+  let decoder = @gzip.Decoder::Decoder()
   let output = Buffer()
   let chunk = FixedArray::make(8192, b'\x00')
-  let mut fed = false
+  let mut offset = 0
   while !decoder.is_finished() {
-    let input = if fed { b""[:] } else { data[:] }
-    let step = decoder.step(input, chunk.mut_view(), end=true) catch {
+    let input = if offset < data.length() { data[offset:] } else { b""[:] }
+    let step = decoder.step(input, chunk.mut_view()) catch {
       _ => return GzipInvalid
     }
-    let (status, _consumed, produced) = step
+    offset += step.consumed
+    let status = step.status
+    let produced = step.produced
     if produced > 0 {
       if output.length().to_int64() + produced.to_int64() > output_limit {
         return GzipLimitExceeded
@@ -28,16 +30,27 @@ fn gunzip_bounded(data : Bytes, output_limit : Int64) -> GzipDecodeResult {
         output.write_byte(chunk[index])
       }
     }
-    fed = true
     match status {
-      @flate.Done => ()
-      @flate.NeedMoreOutput => ()
-      @flate.NeedMoreInput =>
-        if fed && produced == 0 {
+      @flate.Done =>
+        if offset != data.length() {
           return GzipInvalid
         }
+      @flate.NeedMoreOutput => ()
+      @flate.NeedMoreInput => {
+        if offset >= data.length() {
+          let end_status = decoder.check_end() catch {
+            _ => return GzipInvalid
+          }
+          if end_status is @flate.NeedMoreInput {
+            return GzipInvalid
+          }
+        } else if step.consumed == 0 && step.produced == 0 {
+          return GzipInvalid
+        }
+      }
     }
-    if produced == 0 && status is @flate.NeedMoreInput {
+    if step.consumed == 0 && step.produced == 0 &&
+      status is @flate.NeedMoreOutput {
       return GzipInvalid
     }
   }

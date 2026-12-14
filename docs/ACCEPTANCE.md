@@ -4,6 +4,9 @@
 
 ## 1. 源码与后端
 
+需要包含 `moonbitlang/core/compress` 的 MoonBit 工具链；本轮验证版本为
+`0.1.20261207`。
+
 ```bash
 moon test --target native --deny-warn
 moon check --target js --deny-warn
@@ -12,7 +15,7 @@ moon check --target wasm-gc --deny-warn
 
 通过标准：
 
-- Native 87/87 测试通过；
+- Native 92/92 测试通过；
 - JS 与 Wasm-GC 严格警告检查通过；
 - Native 测试覆盖临时目录中的真实原子提交与失败回滚。
 
@@ -24,7 +27,7 @@ moon package --list
 
 通过标准：
 
-- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.3.zip`；
+- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.4.zip`；
 - 包内包含核心库、CLI、策略示例、测试和文档。
 
 ## 3. CLI 与配置
@@ -72,3 +75,12 @@ moon run cmd/main --target native -- archive.zip --recursive --extract ./clean-o
 ```
 
 脚本会运行 Native 测试、JS/Wasm-GC 检查、打包和 CLI 帮助检查，并打印最新发布包路径。
+
+## 6. 依赖与压缩后端加固
+
+通过标准：
+
+- ZIP/gzip 后端使用 MoonBit 官方 `compress/flate` 与 `compress/gzip`，不再依赖已弃用的社区 `flate` 包；
+- gzip 输出上限采用精确边界校验，超出 1 字节即阻断，尾随在成员后的多余字节 fail closed；
+- Deflate ZIP 的输入边界、输出上限和 IEEE CRC-32 均有回归测试；
+- `moon check --target native/js/wasm-gc --deny-warn` 无弃用或实验性依赖警告。

@@ -27,9 +27,9 @@ pub(all) struct Entry {
   normalized_path : String
   compressed_size : Int64
   uncompressed_size : Int64
-  compression_method : Int
-  flags : Int
-  unix_mode : Int
+  compression_method : Int32
+  flags : Int32
+  unix_mode : Int32
   crc32 : Int64
   is_directory : Bool
   is_symlink : Bool
@@ -49,12 +49,12 @@ pub(all) struct ExtractionReport {
   extracted_bytes : Int64
   findings : Array[Finding]
 }
-pub fn ExtractionReport::blocking_count(Self) -> Int
+pub fn ExtractionReport::blocking_count(Self) -> Int32
 pub fn ExtractionReport::is_safe(Self) -> Bool
 pub fn ExtractionReport::to_json(Self) -> String
 pub fn ExtractionReport::to_sarif(Self) -> String
 pub fn ExtractionReport::to_text(Self) -> String
-pub fn ExtractionReport::warning_count(Self) -> Int
+pub fn ExtractionReport::warning_count(Self) -> Int32
 
 pub(all) struct Finding {
   code : String
@@ -64,19 +64,19 @@ pub(all) struct Finding {
 }
 
 pub(all) struct Limits {
-  max_entries : Int
+  max_entries : Int32
   max_entry_bytes : Int64
   max_uncompressed_bytes : Int64
   max_compression_ratio : Double
-  max_path_length : Int
-  max_depth : Int
+  max_path_length : Int32
+  max_depth : Int32
   allow_symlinks : Bool
   allow_hardlinks : Bool
   allow_encrypted_entries : Bool
   reject_nested_archives : Bool
-  max_nested_depth : Int
-  max_nested_archives : Int
-  max_total_entries : Int
+  max_nested_depth : Int32
+  max_nested_archives : Int32
+  max_total_entries : Int32
   max_total_uncompressed_bytes : Int64
   max_sniff_entry_bytes : Int64
   max_total_sniff_bytes : Int64
@@ -86,9 +86,9 @@ pub fn Limits::default() -> Self
 
 pub(all) struct NestedAudit {
   path : String
-  depth : Int
+  depth : Int32
   format : String
-  entry_count : Int
+  entry_count : Int32
   uncompressed_bytes : Int64
   findings : Array[Finding]
 }
@@ -108,44 +108,44 @@ pub(all) struct RecursiveExtractionReport {
   extracted_bytes : Int64
   findings : Array[Finding]
 }
-pub fn RecursiveExtractionReport::blocking_count(Self) -> Int
+pub fn RecursiveExtractionReport::blocking_count(Self) -> Int32
 pub fn RecursiveExtractionReport::is_safe(Self) -> Bool
 pub fn RecursiveExtractionReport::to_json(Self) -> String
 pub fn RecursiveExtractionReport::to_sarif(Self) -> String
 pub fn RecursiveExtractionReport::to_text(Self) -> String
-pub fn RecursiveExtractionReport::warning_count(Self) -> Int
+pub fn RecursiveExtractionReport::warning_count(Self) -> Int32
 
 pub(all) struct RecursiveReport {
   root : Report
   nested : Array[NestedAudit]
-  total_entries : Int
+  total_entries : Int32
   total_uncompressed_bytes : Int64
-  nested_archive_count : Int
-  max_depth : Int
+  nested_archive_count : Int32
+  max_depth : Int32
   global_findings : Array[Finding]
 }
-pub fn RecursiveReport::blocking_count(Self) -> Int
+pub fn RecursiveReport::blocking_count(Self) -> Int32
 pub fn RecursiveReport::is_safe(Self) -> Bool
 pub fn RecursiveReport::to_json(Self) -> String
 pub fn RecursiveReport::to_sarif(Self) -> String
 pub fn RecursiveReport::to_text(Self) -> String
-pub fn RecursiveReport::warning_count(Self) -> Int
+pub fn RecursiveReport::warning_count(Self) -> Int32
 
 pub(all) struct Report {
   format : String
-  entry_count : Int
+  entry_count : Int32
   total_compressed_bytes : Int64
   total_uncompressed_bytes : Int64
   entries : Array[Entry]
   findings : Array[Finding]
   extraction_plan : Array[String]
 }
-pub fn Report::blocking_count(Self) -> Int
+pub fn Report::blocking_count(Self) -> Int32
 pub fn Report::is_safe(Self) -> Bool
 pub fn Report::to_json(Self) -> String
 pub fn Report::to_sarif(Self) -> String
 pub fn Report::to_text(Self) -> String
-pub fn Report::warning_count(Self) -> Int
+pub fn Report::warning_count(Self) -> Int32
 
 pub(all) enum Severity {
   Info

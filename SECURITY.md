@@ -16,9 +16,12 @@ encrypted entries, global PAX metadata, bzip2/xz compressed TAR, malformed heade
 inconsistent central/local ZIP metadata are currently treated as blocking
 conditions.
 
-gzip TAR decompression is streaming and bounded by `max_compressed_stream_bytes`;
-the decoder verifies gzip CRC-32 and ISIZE before decompressed bytes are
-accepted as TAR.
+gzip TAR decompression uses MoonBit's official `compress/gzip` streaming decoder
+and is bounded by `max_compressed_stream_bytes`; it verifies gzip CRC-32 and
+ISIZE, and rejects trailing bytes after the member before accepting TAR.
+
+Nested Deflate entries use MoonBit's official `compress/flate` decoder with
+exact input and bounded output, followed by a local IEEE CRC-32 verification.
 
 Recursive audit opens only supported, non-blocked nested ZIP/TAR entries. It
 applies depth, archive-count, entry-count, and cumulative uncompressed-size

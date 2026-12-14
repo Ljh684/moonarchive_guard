@@ -52,7 +52,7 @@ mooncakes.io 检索，未见同名、同职责的归档安全预检项目。
 - 嵌套深度、归档数量、全局条目数与累计解压量预算；
 - Native CLI、稳定 JSON、CI 退出码；
 - ZIP/TAR 自动格式识别；
-- Native/JS/Wasm-GC 三后端编译和 87 个安全测试。
+- Native/JS/Wasm-GC 三后端编译和 92 个安全测试。
 
 ## 技术方案
 
@@ -61,7 +61,7 @@ mooncakes.io 检索，未见同名、同职责的归档安全预检项目。
 2. **Fail closed**：格式不完整、多磁盘 ZIP、全局 PAX、加密或不一致头部不会被猜测放行；
 3. **双端元数据校验**：同时读取中央目录和本地文件头，避免只相信其中一方；
 4. **策略与解码分离**：先得到 `Report`，再由解压库处理已批准的路径；递归模式复用
-   `moonbit-community/flate` 进行有界内存解压和 CRC 校验；
+   MoonBit 官方 `compress/flate`、`compress/gzip` 进行有界解压，并校验 CRC；
 5. **内容优先识别**：根归档和嵌套候选优先按文件签名判断格式，扩展名只作为提示；
 6. **可审计策略**：JSON schema、未知字段拒绝和固定优先级让 CI 配置可审查；
 7. **Code Scanning 集成**：findings 映射为 SARIF error/warning/note，并生成稳定规则元数据；

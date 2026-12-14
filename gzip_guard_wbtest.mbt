@@ -8,7 +8,7 @@ fn gzip_tar_fixture() -> Bytes {
       payload: b"hello gzip tar",
     },
   ])
-  @gzip.gzip_compress(tar_data)
+  @gzip.compress(tar_data)
 }
 
 ///|
@@ -33,7 +33,7 @@ test "gzip TAR keeps TAR path security findings" {
       payload: b"escape",
     },
   ])
-  let report = inspect_archive(@gzip.gzip_compress(tar_data))
+  let report = inspect_archive(@gzip.compress(tar_data))
   assert_eq(report.is_safe(), false)
   assert_eq(
     report.findings.any(item => item.code == "PATH_TRAVERSAL"),
@@ -55,6 +55,39 @@ test "gzip output limit blocks a small compressed stream" {
 }
 
 ///|
+test "gzip decoder enforces exact output limit boundary" {
+  let tar_data = tar_fixture([
+    {
+      name: "bounded.txt",
+      type_flag: 48,
+      link_name: "",
+      payload: b"exact gzip boundary",
+    },
+  ])
+  let compressed = @gzip.compress(tar_data)
+  let exact = match gunzip_bounded(compressed, tar_data.length().to_int64()) {
+    GzipDecoded(value) => value
+    _ => abort("exact gzip limit should decode")
+  }
+  assert_eq(exact, tar_data)
+  assert_eq(
+    gunzip_bounded(compressed, tar_data.length().to_int64() - 1L)
+    is GzipLimitExceeded,
+    true,
+  )
+}
+
+///|
+test "gzip stream with trailing bytes fails closed" {
+  let report = inspect_archive(gzip_tar_fixture() + b"trailing")
+  assert_eq(report.is_safe(), false)
+  assert_eq(
+    report.findings.any(item => item.code == "GZIP_INVALID"),
+    true,
+  )
+}
+
+///|
 test "gzip CRC corruption is blocking" {
   let data = gzip_tar_fixture()
   let bytes = data.to_fixedarray()
@@ -69,7 +102,7 @@ test "gzip CRC corruption is blocking" {
 
 ///|
 test "gzip stream containing non-TAR content fails closed" {
-  let report = inspect_archive(@gzip.gzip_compress(b"not a tar archive"))
+  let report = inspect_archive(@gzip.compress(b"not a tar archive"))
   assert_eq(report.is_safe(), false)
   assert_eq(
     report.findings.any(item => item.code == "GZIP_CONTENT_NOT_TAR"),
