@@ -23,6 +23,7 @@ fn usage() -> String {
     #|  --max-total-sniff <bytes> Total content-sniff byte budget
     #|  --max-gzip-size <bytes> Bounded gzip decompressed-byte limit
     #|  --strict                Treat warnings as a failing result
+    #|  --self-test             Run deterministic built-in security checks
     #|  --help                  Show this help
   text
 }
@@ -236,6 +237,37 @@ fn main {
     println(usage())
     return
   }
+  let mut self_test_requested = false
+  for arg in args {
+    if arg == "--self-test" {
+      self_test_requested = true
+    }
+  }
+  if self_test_requested {
+    let mut self_test_json = false
+    let mut valid = true
+    for index in 1..<args.length() {
+      let arg = args[index]
+      if arg == "--self-test" {
+        ()
+      } else if arg == "--json" {
+        self_test_json = true
+      } else {
+        println("Unexpected argument with --self-test: " + arg)
+        valid = false
+      }
+    }
+    if !valid {
+      exit_process(1)
+      return
+    }
+    let report = @guard.run_self_check()
+    println(if self_test_json { report.to_json() } else { report.to_text() })
+    if !report.is_ok() {
+      exit_process(1)
+    }
+    return
+  }
   let mut path = ""
   let mut json = false
   let mut sarif = false
@@ -281,12 +313,14 @@ fn main {
     } else if arg == "--policy" {
       if index + 1 >= args.length() {
         println("Missing --policy file path.")
+        exit_process(1)
         return
       }
       index = index + 2
     } else if arg == "--extract" {
       if index + 1 >= args.length() {
         println("Missing --extract directory path.")
+        exit_process(1)
         return
       }
       extract_dir = args[index + 1]
@@ -311,30 +345,33 @@ fn main {
         }
         _ => {
           println("Invalid --max-entries value.")
+          exit_process(1)
           return
         }
       }
       index = index + 2
     } else if arg == "--max-depth" && index + 1 < args.length() {
       match parse_int_arg(args[index + 1]) {
-        Some(value) if value > 0 => limits = {
+        Some(value) if value >= 0 => limits = {
           ..limits,
           max_nested_depth: value,
         }
         _ => {
           println("Invalid --max-depth value.")
+          exit_process(1)
           return
         }
       }
       index = index + 2
     } else if arg == "--max-nested" && index + 1 < args.length() {
       match parse_int_arg(args[index + 1]) {
-        Some(value) if value > 0 => limits = {
+        Some(value) if value >= 0 => limits = {
           ..limits,
           max_nested_archives: value,
         }
         _ => {
           println("Invalid --max-nested value.")
+          exit_process(1)
           return
         }
       }
@@ -347,6 +384,7 @@ fn main {
         }
         _ => {
           println("Invalid --max-total-entries value.")
+          exit_process(1)
           return
         }
       }
@@ -359,6 +397,7 @@ fn main {
         }
         _ => {
           println("Invalid --max-total-size value.")
+          exit_process(1)
           return
         }
       }
@@ -371,6 +410,7 @@ fn main {
         }
         _ => {
           println("Invalid --max-sniff-size value.")
+          exit_process(1)
           return
         }
       }
@@ -383,6 +423,7 @@ fn main {
         }
         _ => {
           println("Invalid --max-total-sniff value.")
+          exit_process(1)
           return
         }
       }
@@ -395,6 +436,7 @@ fn main {
         }
         _ => {
           println("Invalid --max-gzip-size value.")
+          exit_process(1)
           return
         }
       }
@@ -407,6 +449,7 @@ fn main {
         }
         _ => {
           println("Invalid --max-size value.")
+          exit_process(1)
           return
         }
       }
@@ -419,20 +462,27 @@ fn main {
         }
         _ => {
           println("Invalid --max-ratio value.")
+          exit_process(1)
           return
         }
       }
       index = index + 2
+    } else if arg.has_prefix("--") {
+      println("Unexpected argument or missing value: " + arg)
+      exit_process(1)
+      return
     } else if path == "" {
       path = arg
       index = index + 1
     } else {
       println("Unexpected argument: " + arg)
+      exit_process(1)
       return
     }
   }
   if path == "" {
     println(usage())
+    exit_process(1)
     return
   }
   if json && sarif {

@@ -34,6 +34,16 @@ try {
   moon run cmd/main --target native -- --help | Out-Host
   Assert-LastExit "CLI help"
 
+  Write-Host "== Built-in self-check =="
+  moon run cmd/main --target native -- --self-test | Out-Host
+  Assert-LastExit "built-in self-check"
+
+  Write-Host "== Invalid CLI arguments =="
+  moon run cmd/main --target native -- --definitely-invalid 2>&1 | Out-Null
+  if ($LASTEXITCODE -eq 0) {
+    throw "Invalid CLI option must return a non-zero exit code"
+  }
+
   $Package = Get-ChildItem "_build/publish/Ljh684-moonarchive_guard-*.zip" |
     Sort-Object LastWriteTime -Descending |
     Select-Object -First 1

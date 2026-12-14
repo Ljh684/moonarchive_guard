@@ -52,7 +52,9 @@ mooncakes.io 检索，未见同名、同职责的归档安全预检项目。
 - 嵌套深度、归档数量、全局条目数与累计解压量预算；
 - Native CLI、稳定 JSON、CI 退出码；
 - ZIP/TAR 自动格式识别；
-- Native/JS/Wasm-GC 三后端编译和 92 个安全测试。
+- 内建 `--self-test` 对抗语料，固定验证 20 个安全、递归、压缩、变异和输出场景；
+- Windows/Linux/macOS 原生 CI 矩阵与 Windows/Linux/macOS 原子不覆盖重命名回归；
+- Native/JS/Wasm-GC 三后端编译和 94 个安全测试。
 
 ## 技术方案
 

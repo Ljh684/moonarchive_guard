@@ -15,7 +15,7 @@ moon check --target wasm-gc --deny-warn
 
 通过标准：
 
-- Native 92/92 测试通过；
+- Native 94/94 测试通过；
 - JS 与 Wasm-GC 严格警告检查通过；
 - Native 测试覆盖临时目录中的真实原子提交与失败回滚。
 
@@ -27,7 +27,7 @@ moon package --list
 
 通过标准：
 
-- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.4.zip`；
+- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.5.zip`；
 - 包内包含核心库、CLI、策略示例、测试和文档。
 
 ## 3. CLI 与配置
@@ -74,7 +74,7 @@ moon run cmd/main --target native -- archive.zip --recursive --extract ./clean-o
 .\scripts\acceptance.ps1
 ```
 
-脚本会运行 Native 测试、JS/Wasm-GC 检查、打包和 CLI 帮助检查，并打印最新发布包路径。
+脚本会运行 Native 测试、JS/Wasm-GC 检查、内置自检、非法参数检查、打包和 CLI 帮助检查，并打印最新发布包路径。
 
 ## 6. 依赖与压缩后端加固
 
@@ -84,3 +84,17 @@ moon run cmd/main --target native -- archive.zip --recursive --extract ./clean-o
 - gzip 输出上限采用精确边界校验，超出 1 字节即阻断，尾随在成员后的多余字节 fail closed；
 - Deflate ZIP 的输入边界、输出上限和 IEEE CRC-32 均有回归测试；
 - `moon check --target native/js/wasm-gc --deny-warn` 无弃用或实验性依赖警告。
+
+## 7. 内建对抗自检与跨平台验收
+
+```bash
+moon run cmd/main --target native -- --self-test
+moon run cmd/main --target native -- --self-test --json
+```
+
+通过标准：
+
+- 文本输出 `passed=20 failed=0`，JSON 输出 `ok=true`；
+- 覆盖安全/恶意 ZIP、TAR、gzip、多磁盘、压缩比、递归、Deflate、CRC、策略、JSON 与 SARIF；
+- 未知 CLI 参数与缺失参数值返回非零退出码；
+- GitHub Actions 在 Ubuntu、Windows 和 macOS 上执行 Native 测试及原子重命名回归。

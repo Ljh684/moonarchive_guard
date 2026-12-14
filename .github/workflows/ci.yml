@@ -6,24 +6,42 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
-      - name: Install MoonBit
+      - name: Install MoonBit (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Install MoonBit (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-RestMethod https://cli.moonbitlang.com/install/powershell.ps1 | Invoke-Expression
+          "$HOME/.moon/bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Sync dependencies
         run: moon update
       - name: Check native
         run: moon check --target native --deny-warn
       - name: Check JavaScript
+        if: runner.os == 'Linux'
         run: moon check --target js --deny-warn
       - name: Check Wasm-GC
+        if: runner.os == 'Linux'
         run: moon check --target wasm-gc --deny-warn
       - name: Test
         run: moon test --target native --deny-warn
+      - name: Built-in self-check
+        run: moon run cmd/main --target native -- --self-test
       - name: Package
+        if: runner.os == 'Linux'
         run: moon package
       - name: CLI smoke test
         run: moon run cmd/main --target native -- --help

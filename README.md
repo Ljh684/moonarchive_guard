@@ -54,6 +54,8 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 提取前完成大小、路径、CRC 和文件/目录冲突校验；
 - 加载版本化 JSON 策略，严格拒绝未知字段和无效预算组合；
 - 配置优先级固定为“命令行 > 策略文件 > 默认值”；
+- 内建 `--self-test` 对抗语料自检，确定性地验证 20 个安全与输出场景；
+- CI 在 Windows、Linux 和 macOS 上执行 Native 测试与原子提取回归；
 - Native、JavaScript 和 Wasm-GC 后端均可编译，核心库不执行 I/O。
 
 多磁盘 ZIP、全局 PAX 头、加密 ZIP 以及 bzip2/xz 压缩 TAR 会被明确拒绝。
@@ -98,6 +100,8 @@ moon run cmd/main --target native -- archive.zip --recursive --extract ./clean-o
 moon run cmd/main --target native -- archive.zip --json
 moon run cmd/main --target native -- archive.zip --max-size 104857600
 moon run cmd/main --target native -- archive.zip --max-ratio 80 --strict
+moon run cmd/main --target native -- --self-test
+moon run cmd/main --target native -- --self-test --json
 ```
 
 退出码：
@@ -105,6 +109,7 @@ moon run cmd/main --target native -- archive.zip --max-ratio 80 --strict
 | 退出码 | 含义 |
 |---:|---|
 | `0` | 放行 |
+| `1` | 参数、读取、写入或内建自检失败 |
 | `2` | 存在阻断项 |
 | `3` | `--strict` 模式下存在警告 |
 
@@ -160,9 +165,10 @@ moon check --target native --deny-warn
 moon check --target js --deny-warn
 moon check --target wasm-gc --deny-warn
 moon test --target native --deny-warn
+moon run cmd/main --target native -- --self-test
 ```
 
-当前共有 92 个测试，覆盖 gzip TAR、Deflate ZIP 解码与 CRC、递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
+当前共有 94 个测试，内建自检还包含 20 个确定性对抗场景。测试覆盖 gzip TAR、Deflate ZIP 解码与 CRC、递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
 SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
@@ -185,9 +191,10 @@ safe_extract.mbt        批准文件解码与内存提取适配器
 recursive_extract.mbt   内层批准文件递归展开
 gzip_guard.mbt          有界 gzip TAR 解码和封装
 crc32.mbt               ZIP/gzip 共用 IEEE CRC-32 校验
+self_check.mbt          内建对抗语料与 20 场景自检
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
-cmd/main/rename_native.c Windows/Linux 原子不覆盖重命名
+cmd/main/rename_native.c Windows/Linux/macOS 原子不覆盖重命名
 archive_guard_wbtest.mbt
 tar_guard_wbtest.mbt
 recursive_guard_wbtest.mbt
@@ -197,6 +204,7 @@ safe_extract_wbtest.mbt
 recursive_extract_wbtest.mbt
 gzip_guard_wbtest.mbt
 checksum_wbtest.mbt
+self_check_wbtest.mbt
 cmd/main/main_wbtest.mbt 原子提交与失败回滚测试
 policies/strict.json    严格策略示例
 docs/proposal.zh-CN.md  黑客松申报书

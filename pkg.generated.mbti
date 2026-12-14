@@ -16,6 +16,8 @@ pub fn inspect_tar(Bytes, limits? : Limits) -> Report
 
 pub fn inspect_zip(Bytes, limits? : Limits) -> Report
 
+pub fn run_self_check() -> SelfCheckReport
+
 // Errors
 pub(all) suberror PolicyError {
   PolicyError(String)
@@ -146,6 +148,22 @@ pub fn Report::to_json(Self) -> String
 pub fn Report::to_sarif(Self) -> String
 pub fn Report::to_text(Self) -> String
 pub fn Report::warning_count(Self) -> Int32
+
+pub(all) struct SelfCheckCase {
+  name : String
+  passed : Bool
+  expected : String
+  observed : String
+}
+
+pub(all) struct SelfCheckReport {
+  cases : Array[SelfCheckCase]
+  passed : Int32
+  failed : Int32
+}
+pub fn SelfCheckReport::is_ok(Self) -> Bool
+pub fn SelfCheckReport::to_json(Self) -> String
+pub fn SelfCheckReport::to_text(Self) -> String
 
 pub(all) enum Severity {
   Info
