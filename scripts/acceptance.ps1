@@ -38,6 +38,14 @@ try {
   moon run cmd/main --target native -- --self-test | Out-Host
   Assert-LastExit "built-in self-check"
 
+  Write-Host "== Effective policy snapshot =="
+  $policyJson = moon run cmd/main --target native -- --show-policy --policy policies/strict.json --max-entries 123 --max-depth 0 | Out-String
+  Assert-LastExit "effective policy snapshot"
+  $effectivePolicy = $policyJson | ConvertFrom-Json
+  if ($effectivePolicy.schema -ne "moonarchive-guard/v1" -or $effectivePolicy.max_entries -ne 123 -or $effectivePolicy.max_nested_depth -ne 0) {
+    throw "Effective policy snapshot did not reflect merged defaults and CLI overrides"
+  }
+
   Write-Host "== Invalid CLI arguments =="
   $previousErrorActionPreference = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
@@ -47,6 +55,8 @@ try {
   $conflictingBaselineExit = $LASTEXITCODE
   moon run cmd/main --target native -- nonexistent.zip --baseline _build/missing-baseline.json 2>&1 | Out-Null
   $missingBaselineExit = $LASTEXITCODE
+  moon run cmd/main --target native -- --show-policy --max-entries 100 --max-total-entries 10 2>&1 | Out-Null
+  $invalidPolicyExit = $LASTEXITCODE
   $ErrorActionPreference = $previousErrorActionPreference
   if ($invalidOptionExit -eq 0) {
     throw "Invalid CLI option must return a non-zero exit code"
@@ -56,6 +66,9 @@ try {
   }
   if ($missingBaselineExit -eq 0) {
     throw "Missing baseline file must return a non-zero exit code"
+  }
+  if ($invalidPolicyExit -eq 0) {
+    throw "Invalid CLI policy combination must return a non-zero exit code"
   }
 
   $Package = Get-ChildItem "_build/publish/Ljh684-moonarchive_guard-*.zip" |

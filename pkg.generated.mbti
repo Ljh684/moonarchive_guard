@@ -135,6 +135,7 @@ pub(all) struct Policy {
 }
 pub fn Policy::default() -> Self
 pub fn Policy::from_json(String) -> Self raise PolicyError
+pub fn Policy::from_limits(Limits) -> Self raise PolicyError
 pub fn Policy::to_json(Self) -> String
 
 pub(all) struct RecursiveExtractionReport {

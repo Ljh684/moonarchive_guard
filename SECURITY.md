@@ -34,7 +34,9 @@ oversized or exhausted sniff candidates produce explicit warnings.
 
 JSON policies are versioned, reject unknown fields, and validate relationships
 between per-entry, per-archive, recursive, and global budgets. Command-line
-overrides intentionally take precedence over a policy file.
+overrides intentionally take precedence over a policy file. `--show-policy`
+exports the complete merged policy and validates the final relationship
+constraints before any archive analysis starts.
 
 Warning baselines use the strict `moonarchive-guard-baseline/v1` schema and match
 warning counts by code and path. Blocking findings are never stored in a baseline

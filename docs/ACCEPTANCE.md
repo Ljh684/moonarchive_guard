@@ -15,7 +15,7 @@ moon check --target wasm-gc --deny-warn
 
 通过标准：
 
-- Native 102/102 测试通过；
+- Native 103/103 测试通过；
 - JS 与 Wasm-GC 严格警告检查通过；
 - Native 测试覆盖临时目录中的真实原子提交与失败回滚。
 
@@ -27,7 +27,7 @@ moon package --list
 
 通过标准：
 
-- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.6.zip`；
+- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.7.zip`；
 - 包内包含核心库、CLI、策略示例、测试和文档。
 
 ## 3. CLI 与配置
@@ -35,6 +35,7 @@ moon package --list
 ```bash
 moon run cmd/main --target native -- --help
 moon run cmd/main --target native -- archive.zip --policy policies/strict.json
+moon run cmd/main --target native -- --show-policy --policy policies/strict.json --max-entries 123 --max-depth 0
 moon run cmd/main --target native -- archive.zip --recursive --write-baseline moonarchive-baseline.json
 moon run cmd/main --target native -- archive.zip --recursive --strict --baseline moonarchive-baseline.json
 moon run cmd/main --target native -- archive.tar --recursive --sarif
@@ -43,6 +44,7 @@ moon run cmd/main --target native -- archive.tar --recursive --sarif
 通过标准：
 
 - `--policy` 生效且 CLI 参数可覆盖；
+- `--show-policy` 输出完整、可复用的有效策略 JSON；
 - `--recursive` 执行内容嗅探与全局预算；
 - `--sarif` 输出 2.1.0 文档。
 
@@ -96,7 +98,7 @@ moon run cmd/main --target native -- --self-test --json
 
 通过标准：
 
-- 文本输出 `passed=22 failed=0`，JSON 输出 `ok=true`；
+- 文本输出 `passed=23 failed=0`，JSON 输出 `ok=true`；
 - 覆盖安全/恶意 ZIP、TAR、gzip、多磁盘、压缩比、递归、Deflate、CRC、策略、JSON 与 SARIF；
 - 未知 CLI 参数与缺失参数值返回非零退出码；
 - GitHub Actions 在 Ubuntu、Windows 和 macOS 上执行 Native 测试及原子重命名回归。
@@ -117,3 +119,18 @@ moon run cmd/main --target native -- release.zip --recursive --strict --baseline
 - 策略和基线兼容文件开头的单个 UTF-8 BOM；
 - `--strict` 或基线门禁失败时不会创建提取目录；
 - schema、未知字段、重复条目和非法 count 全部 fail closed。
+
+## 9. 有效策略快照
+
+```bash
+moon run cmd/main --target native -- --show-policy
+moon run cmd/main --target native -- --show-policy --policy policies/strict.json --max-entries 123 --max-depth 0
+```
+
+通过标准：
+
+- 输出包含 `moonarchive-guard/v1` 与全部继承默认值；
+- 最终值遵循“命令行 > 策略文件 > 默认值”；
+- 输出可保存并重新作为策略文件解析；
+- 非法预算组合返回退出码 `1`，且在读取档案前失败；
+- `--show-policy` 不与档案路径、递归、提取、SARIF、严格门禁或基线参数混用。

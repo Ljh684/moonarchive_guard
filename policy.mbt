@@ -27,6 +27,13 @@ pub fn Policy::default() -> Policy {
 }
 
 ///|
+/// Validate and wrap an effective limits value as a reusable policy document.
+pub fn Policy::from_limits(limits : Limits) -> Policy raise PolicyError {
+  validate_policy(limits)
+  { schema: "moonarchive-guard/v1", limits }
+}
+
+///|
 fn policy_int(
   object : Map[String, Json],
   key : String,

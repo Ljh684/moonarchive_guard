@@ -112,3 +112,25 @@ test "policy JSON round-trips the effective limits" {
   assert_eq(restored.limits.max_nested_depth, 1)
   assert_eq(restored.limits.max_total_sniff_bytes, 4096L)
 }
+
+///|
+test "policy snapshot serializes merged effective limits" {
+  let limits = {
+    ..Limits::default(),
+    max_entries: 25,
+    max_nested_depth: 0,
+    max_nested_archives: 0,
+    allow_symlinks: true,
+  }
+  let policy = Policy::from_limits(limits) catch {
+    PolicyError(message) => abort(message)
+  }
+  let restored = Policy::from_json(policy.to_json()) catch {
+    PolicyError(message) => abort(message)
+  }
+  assert_eq(restored.schema, "moonarchive-guard/v1")
+  assert_eq(restored.limits.max_entries, 25)
+  assert_eq(restored.limits.max_nested_depth, 0)
+  assert_eq(restored.limits.max_nested_archives, 0)
+  assert_eq(restored.limits.allow_symlinks, true)
+}

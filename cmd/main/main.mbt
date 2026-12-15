@@ -24,6 +24,7 @@ fn usage() -> String {
     #|  --max-gzip-size <bytes> Bounded gzip decompressed-byte limit
     #|  --baseline <file>       Allow matching known warnings under --strict
     #|  --write-baseline <file> Save current warnings as a reusable baseline
+    #|  --show-policy           Print effective JSON policy after all overrides
     #|  --strict                Treat warnings as a failing result
     #|  --self-test             Run deterministic built-in security checks
     #|  --help                  Show this help
@@ -375,6 +376,7 @@ fn main {
   let mut strict = false
   let mut recursive = false
   let mut extract_dir = ""
+  let mut show_policy = false
   let mut baseline_file = ""
   let mut write_baseline_file = ""
   let mut baseline : @guard.Baseline? = None
@@ -421,6 +423,9 @@ fn main {
         return
       }
       index = index + 2
+    } else if arg == "--show-policy" {
+      show_policy = true
+      index = index + 1
     } else if arg == "--baseline" {
       if index + 1 >= args.length() {
         eprintln("Missing --baseline file path.")
@@ -610,6 +615,33 @@ fn main {
       return
     }
   }
+  if show_policy {
+    if path != "" || sarif || recursive || strict || extract_dir != "" ||
+      baseline_file != "" || write_baseline_file != "" {
+      eprintln(
+        "--show-policy can only be combined with --policy, limit overrides, and --json.",
+      )
+      exit_process(1)
+      return
+    }
+    let policy = @guard.Policy::from_limits(limits) catch {
+      @guard.PolicyError(message) => {
+        eprintln("Invalid effective policy: " + message)
+        exit_process(1)
+        return
+      }
+    }
+    println(policy.to_json())
+    return
+  }
+  let effective_policy = @guard.Policy::from_limits(limits) catch {
+    @guard.PolicyError(message) => {
+      eprintln("Invalid effective policy: " + message)
+      exit_process(1)
+      return
+    }
+  }
+  limits = effective_policy.limits
   if path == "" {
     println(usage())
     exit_process(1)

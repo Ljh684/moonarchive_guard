@@ -20,12 +20,14 @@ checksum、PAX/GNU 扩展和 payload 边界。路径安全基于规范化 segmen
 
 所有发现都有稳定 code、严重级别、路径和说明；支持文本、JSON 和 SARIF 2.1.0。
 JSON 策略严格拒绝未知字段，命令行覆盖优先级固定。
+`--show-policy` 可导出合并全部覆盖后的有效策略 JSON；最终限制在读取档案前重新
+通过关系校验，非法组合不会进入分析。
 
 ## 可复现自检
 
-`moon run cmd/main --target native -- --self-test` 在本地生成并验证 22 个确定性
+`moon run cmd/main --target native -- --self-test` 在本地生成并验证 23 个确定性
 对抗场景，覆盖 ZIP/TAR/gzip、多磁盘、压缩比、递归嵌套、Deflate CRC、66 字节结构变异、策略、
-基线、JSON 和 SARIF。CLI 对未知参数、缺失值返回非零退出码；CI 在 Windows、Linux 和
+策略快照、基线、JSON 和 SARIF。CLI 对未知参数、缺失值返回非零退出码；CI 在 Windows、Linux 和
 macOS 上执行 Native 测试，验证三个平台的原生原子不覆盖重命名路径。
 
 ## 基线不会削弱安全门禁

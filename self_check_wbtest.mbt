@@ -2,8 +2,8 @@
 test "built-in adversarial self-check passes" {
   let report = run_self_check()
   assert_eq(report.is_ok(), true)
-  assert_eq(report.cases.length(), 22)
-  assert_eq(report.passed, 22)
+  assert_eq(report.cases.length(), 23)
+  assert_eq(report.passed, 23)
   assert_eq(report.failed, 0)
 }
 

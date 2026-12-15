@@ -360,6 +360,23 @@ fn self_check_policy_rejects_unknown() -> Bool {
 }
 
 ///|
+fn self_check_effective_policy() -> Bool {
+  try {
+    let policy = Policy::from_limits({
+      ..Limits::default(),
+      max_entries: 25,
+      max_nested_depth: 0,
+    })
+    let restored = Policy::from_json(policy.to_json())
+    restored.limits.max_entries == 25 &&
+    restored.limits.max_nested_depth == 0 &&
+    restored.limits.max_total_entries == Limits::default().max_total_entries
+  } catch {
+    _ => false
+  }
+}
+
+///|
 fn self_check_mutation_sweep(safe_zip : Bytes, safe_tar : Bytes) -> Bool {
   let structural_offsets : ReadOnlyArray[Int] = [
     0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
@@ -605,6 +622,13 @@ pub fn run_self_check() -> SelfCheckReport {
       "policy-rejects-unknown-field",
       self_check_policy_rejects_unknown(),
       "rejects=true",
+    ),
+  )
+  cases.push(
+    self_check_bool_case(
+      "effective-policy-snapshot",
+      self_check_effective_policy(),
+      "roundtrip=true",
     ),
   )
   let json = traversal_report.to_json()
