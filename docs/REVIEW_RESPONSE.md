@@ -23,10 +23,17 @@ JSON 策略严格拒绝未知字段，命令行覆盖优先级固定。
 
 ## 可复现自检
 
-`moon run cmd/main --target native -- --self-test` 在本地生成并验证 20 个确定性
+`moon run cmd/main --target native -- --self-test` 在本地生成并验证 22 个确定性
 对抗场景，覆盖 ZIP/TAR/gzip、多磁盘、压缩比、递归嵌套、Deflate CRC、66 字节结构变异、策略、
-JSON 和 SARIF。CLI 对未知参数、缺失值返回非零退出码；CI 在 Windows、Linux 和
+基线、JSON 和 SARIF。CLI 对未知参数、缺失值返回非零退出码；CI 在 Windows、Linux 和
 macOS 上执行 Native 测试，验证三个平台的原生原子不覆盖重命名路径。
+
+## 基线不会削弱安全门禁
+
+`moonarchive-guard-baseline/v1` 只记录 Warning，按 `code + path` 和次数匹配；说明文字
+变化不会破坏基线，同一条目多出的出现次数仍算新警告。Blocking 永远不写入基线，
+`--baseline` 也不会降低阻断项的退出码 `2`。创建基线前仍须通过全部阻断检查，
+因此基线只解决历史噪声，不提供安全豁免。
 
 ## 不夸大的边界
 

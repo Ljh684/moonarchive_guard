@@ -36,6 +36,11 @@ JSON policies are versioned, reject unknown fields, and validate relationships
 between per-entry, per-archive, recursive, and global budgets. Command-line
 overrides intentionally take precedence over a policy file.
 
+Warning baselines use the strict `moonarchive-guard-baseline/v1` schema and match
+warning counts by code and path. Blocking findings are never stored in a baseline
+and cannot be suppressed by `--baseline`; creating a baseline requires a safe
+analysis result.
+
 SARIF output preserves all root, nested, and global findings. Blocking findings
 map to `error`, warnings to `warning`, and informational findings to `note`.
 

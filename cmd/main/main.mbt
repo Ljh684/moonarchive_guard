@@ -22,6 +22,8 @@ fn usage() -> String {
     #|  --max-sniff-size <bytes> Per-file content-sniff budget
     #|  --max-total-sniff <bytes> Total content-sniff byte budget
     #|  --max-gzip-size <bytes> Bounded gzip decompressed-byte limit
+    #|  --baseline <file>       Allow matching known warnings under --strict
+    #|  --write-baseline <file> Save current warnings as a reusable baseline
     #|  --strict                Treat warnings as a failing result
     #|  --self-test             Run deterministic built-in security checks
     #|  --help                  Show this help
@@ -231,6 +233,105 @@ fn write_recursive_safe_extraction(
 }
 
 ///|
+fn report_gate_code(
+  report : @guard.Report,
+  strict : Bool,
+  baseline : @guard.Baseline?
+) -> Int {
+  match baseline {
+    Some(active) => {
+      let decision = active.evaluate_report(report)
+      eprintln("Baseline: " + decision.to_text())
+      if !report.is_safe() {
+        2
+      } else if strict && decision.new_warnings > 0 {
+        3
+      } else {
+        0
+      }
+    }
+    None =>
+      if !report.is_safe() {
+        2
+      } else if strict && report.warning_count() > 0 {
+        3
+      } else {
+        0
+      }
+  }
+}
+
+///|
+fn recursive_gate_code(
+  report : @guard.RecursiveReport,
+  strict : Bool,
+  baseline : @guard.Baseline?
+) -> Int {
+  match baseline {
+    Some(active) => {
+      let decision = active.evaluate_recursive_report(report)
+      eprintln("Baseline: " + decision.to_text())
+      if !report.is_safe() {
+        2
+      } else if strict && decision.new_warnings > 0 {
+        3
+      } else {
+        0
+      }
+    }
+    None =>
+      if !report.is_safe() {
+        2
+      } else if strict && report.warning_count() > 0 {
+        3
+      } else {
+        0
+      }
+  }
+}
+
+///|
+fn extraction_gate_code(
+  extraction : @guard.ExtractionReport,
+  strict : Bool,
+  baseline : @guard.Baseline?
+) -> Int {
+  if !extraction.is_safe() {
+    return 2
+  }
+  report_gate_code(extraction.archive, strict, baseline)
+}
+
+///|
+fn recursive_extraction_gate_code(
+  extraction : @guard.RecursiveExtractionReport,
+  strict : Bool,
+  baseline : @guard.Baseline?
+) -> Int {
+  if !extraction.is_safe() {
+    return 2
+  }
+  recursive_gate_code(extraction.audit, strict, baseline)
+}
+
+///|
+fn write_baseline_to_file(
+  path : String,
+  baseline : @guard.Baseline
+) -> Bool {
+  @fs.write_string_to_file(path, baseline.to_json()) catch {
+    error => {
+      let message = match error {
+        IOError(text) => text
+      }
+      eprintln("Cannot write baseline: " + message)
+      return false
+    }
+  }
+  true
+}
+
+///|
 fn main {
   let args = @env.args()
   if args.length() < 2 {
@@ -274,6 +375,9 @@ fn main {
   let mut strict = false
   let mut recursive = false
   let mut extract_dir = ""
+  let mut baseline_file = ""
+  let mut write_baseline_file = ""
+  let mut baseline : @guard.Baseline? = None
   let mut limits = @guard.Limits::default()
   match find_policy_path(args) {
     Some(policy_path) => {
@@ -316,6 +420,32 @@ fn main {
         exit_process(1)
         return
       }
+      index = index + 2
+    } else if arg == "--baseline" {
+      if index + 1 >= args.length() {
+        eprintln("Missing --baseline file path.")
+        exit_process(1)
+        return
+      }
+      if baseline_file != "" {
+        eprintln("Duplicate --baseline option.")
+        exit_process(1)
+        return
+      }
+      baseline_file = args[index + 1]
+      index = index + 2
+    } else if arg == "--write-baseline" {
+      if index + 1 >= args.length() {
+        eprintln("Missing --write-baseline file path.")
+        exit_process(1)
+        return
+      }
+      if write_baseline_file != "" {
+        eprintln("Duplicate --write-baseline option.")
+        exit_process(1)
+        return
+      }
+      write_baseline_file = args[index + 1]
       index = index + 2
     } else if arg == "--extract" {
       if index + 1 >= args.length() {
@@ -490,6 +620,42 @@ fn main {
     exit_process(1)
     return
   }
+  if baseline_file != "" && write_baseline_file != "" {
+    eprintln("--baseline and --write-baseline cannot be used together.")
+    exit_process(1)
+    return
+  }
+  if write_baseline_file != "" && extract_dir != "" {
+    eprintln("--write-baseline cannot be used with --extract.")
+    exit_process(1)
+    return
+  }
+  if write_baseline_file != "" && strict {
+    eprintln("--write-baseline cannot be used with --strict.")
+    exit_process(1)
+    return
+  }
+  if baseline_file != "" {
+    let baseline_text = @fs.read_file_to_string(baseline_file, encoding="utf8") catch {
+      error => {
+        let message = match error {
+          IOError(text) => text
+        }
+        eprintln("Cannot read baseline: " + message)
+        exit_process(1)
+        return
+      }
+    }
+    baseline = Some(
+      @guard.Baseline::from_json(baseline_text) catch {
+        @guard.BaselineError(message) => {
+          eprintln("Invalid baseline: " + message)
+          exit_process(1)
+          return
+        }
+      },
+    )
+  }
   let data = @fs.read_file_to_bytes(path) catch {
     error => {
       let message = match error {
@@ -516,6 +682,20 @@ fn main {
         exit_process(2)
         return
       }
+      let code = recursive_extraction_gate_code(extraction, strict, baseline)
+      if code != 0 {
+        println(
+          if sarif {
+            extraction.to_sarif()
+          } else if json {
+            extraction.to_json()
+          } else {
+            extraction.to_text()
+          },
+        )
+        exit_process(code)
+        return
+      }
       if !write_recursive_safe_extraction(extraction, extract_dir) {
         exit_process(1)
         return
@@ -529,9 +709,6 @@ fn main {
           extraction.to_text()
         },
       )
-      if strict && extraction.warning_count() > 0 {
-        exit_process(3)
-      }
       return
     }
     let extraction = @guard.extract_archive(data, limits~)
@@ -548,6 +725,20 @@ fn main {
       exit_process(2)
       return
     }
+    let code = extraction_gate_code(extraction, strict, baseline)
+    if code != 0 {
+      println(
+        if sarif {
+          extraction.to_sarif()
+        } else if json {
+          extraction.to_json()
+        } else {
+          extraction.to_text()
+        },
+      )
+      exit_process(code)
+      return
+    }
     if !write_safe_extraction(extraction, extract_dir) {
       exit_process(1)
       return
@@ -561,9 +752,6 @@ fn main {
         extraction.to_text()
       },
     )
-    if strict && extraction.warning_count() > 0 {
-      exit_process(3)
-    }
     return
   }
   if recursive {
@@ -577,10 +765,26 @@ fn main {
         audit.to_text()
       },
     )
-    if !audit.is_safe() {
-      exit_process(2)
-    } else if strict && audit.warning_count() > 0 {
-      exit_process(3)
+    if write_baseline_file != "" {
+      if !audit.is_safe() {
+        eprintln("Baseline was not written because the archive is blocked.")
+        exit_process(2)
+        return
+      }
+      let new_baseline = @guard.Baseline::from_recursive_report(audit)
+      if !write_baseline_to_file(write_baseline_file, new_baseline) {
+        exit_process(1)
+        return
+      }
+      eprintln(
+        "Wrote baseline: " + write_baseline_file + " entries=" +
+        new_baseline.entries.length().to_string(),
+      )
+      return
+    }
+    let code = recursive_gate_code(audit, strict, baseline)
+    if code != 0 {
+      exit_process(code)
     }
   } else {
     let report = @guard.inspect_archive(data, limits~)
@@ -593,10 +797,26 @@ fn main {
         report.to_text()
       },
     )
-    if !report.is_safe() {
-      exit_process(2)
-    } else if strict && report.warning_count() > 0 {
-      exit_process(3)
+    if write_baseline_file != "" {
+      if !report.is_safe() {
+        eprintln("Baseline was not written because the archive is blocked.")
+        exit_process(2)
+        return
+      }
+      let new_baseline = @guard.Baseline::from_report(report)
+      if !write_baseline_to_file(write_baseline_file, new_baseline) {
+        exit_process(1)
+        return
+      }
+      eprintln(
+        "Wrote baseline: " + write_baseline_file + " entries=" +
+        new_baseline.entries.length().to_string(),
+      )
+      return
+    }
+    let report_code = report_gate_code(report, strict, baseline)
+    if report_code != 0 {
+      exit_process(report_code)
     }
   }
 }

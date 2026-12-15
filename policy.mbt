@@ -4,6 +4,14 @@ pub(all) suberror PolicyError {
 }
 
 ///|
+fn strip_json_bom(text : String) -> String {
+  match text.strip_prefix("\u{feff}") {
+    Some(rest) => rest.to_owned()
+    None => text
+  }
+}
+
+///|
 /// Versioned policy document. Missing fields inherit from `Limits::default()`.
 pub(all) struct Policy {
   schema : String
@@ -161,7 +169,7 @@ fn validate_policy(limits : Limits) -> Unit raise PolicyError {
 ///|
 /// Parse a strict JSON policy. Unknown fields and invalid combinations fail closed.
 pub fn Policy::from_json(text : String) -> Policy raise PolicyError {
-  let root = @json.parse(text) catch {
+  let root = @json.parse(strip_json_bom(text)) catch {
     error => raise PolicyError("Invalid JSON: " + error.to_string())
   }
   let object : Map[String, Json] = @json.from_json(root) catch {

@@ -19,11 +19,44 @@ pub fn inspect_zip(Bytes, limits? : Limits) -> Report
 pub fn run_self_check() -> SelfCheckReport
 
 // Errors
+pub(all) suberror BaselineError {
+  BaselineError(String)
+}
+
 pub(all) suberror PolicyError {
   PolicyError(String)
 }
 
 // Types and methods
+pub(all) struct Baseline {
+  schema : String
+  entries : Array[BaselineEntry]
+}
+pub fn Baseline::empty() -> Self
+pub fn Baseline::evaluate_findings(Self, Array[Finding]) -> BaselineDecision
+pub fn Baseline::evaluate_recursive_report(Self, RecursiveReport) -> BaselineDecision
+pub fn Baseline::evaluate_report(Self, Report) -> BaselineDecision
+pub fn Baseline::from_findings(Array[Finding]) -> Self
+pub fn Baseline::from_json(String) -> Self raise BaselineError
+pub fn Baseline::from_recursive_report(RecursiveReport) -> Self
+pub fn Baseline::from_report(Report) -> Self
+pub fn Baseline::to_json(Self) -> String
+pub fn Baseline::warning_count(Self) -> Int32
+
+pub(all) struct BaselineDecision {
+  suppressed_warnings : Int32
+  new_warnings : Int32
+  blocking_findings : Int32
+}
+pub fn BaselineDecision::is_clean(Self) -> Bool
+pub fn BaselineDecision::to_text(Self) -> String
+
+pub(all) struct BaselineEntry {
+  code : String
+  path : String
+  count : Int32
+}
+
 pub(all) struct Entry {
   name : String
   normalized_path : String

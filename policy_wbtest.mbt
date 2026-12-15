@@ -22,6 +22,15 @@ test "minimal policy inherits defaults" {
 }
 
 ///|
+test "policy accepts a leading UTF-8 BOM" {
+  let text = "\u{feff}{\"schema\":\"moonarchive-guard/v1\",\"max_entries\":12}"
+  let policy = Policy::from_json(text) catch {
+    PolicyError(message) => abort(message)
+  }
+  assert_eq(policy.limits.max_entries, 12)
+}
+
+///|
 test "policy parses explicit limits and booleans" {
   let text =
     #|{

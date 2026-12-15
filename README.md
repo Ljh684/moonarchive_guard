@@ -54,7 +54,8 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 提取前完成大小、路径、CRC 和文件/目录冲突校验；
 - 加载版本化 JSON 策略，严格拒绝未知字段和无效预算组合；
 - 配置优先级固定为“命令行 > 策略文件 > 默认值”；
-- 内建 `--self-test` 对抗语料自检，确定性地验证 20 个安全与输出场景；
+- 支持版本化警告基线，`--strict` 只拦截新增警告，Blocking 永不豁免；
+- 内建 `--self-test` 对抗语料自检，确定性地验证 22 个安全与输出场景；
 - CI 在 Windows、Linux 和 macOS 上执行 Native 测试与原子提取回归；
 - Native、JavaScript 和 Wasm-GC 后端均可编译，核心库不执行 I/O。
 
@@ -94,6 +95,8 @@ moon run cmd/main --target native -- archive.tar --recursive --json
 moon run cmd/main --target native -- archive.tar.gz --max-gzip-size 268435456
 moon run cmd/main --target native -- archive.zip --recursive --max-total-sniff 67108864
 moon run cmd/main --target native -- archive.zip --policy policies/strict.json
+moon run cmd/main --target native -- archive.zip --recursive --write-baseline moonarchive-baseline.json
+moon run cmd/main --target native -- archive.zip --recursive --strict --baseline moonarchive-baseline.json
 moon run cmd/main --target native -- archive.zip --recursive --sarif > moonarchive.sarif
 moon run cmd/main --target native -- archive.zip --extract ./clean-output
 moon run cmd/main --target native -- archive.zip --recursive --extract ./clean-output
@@ -111,7 +114,7 @@ moon run cmd/main --target native -- --self-test --json
 | `0` | 放行 |
 | `1` | 参数、读取、写入或内建自检失败 |
 | `2` | 存在阻断项 |
-| `3` | `--strict` 模式下存在警告 |
+| `3` | `--strict` 模式下存在未写入基线的新警告 |
 
 可用于 CI：
 
@@ -122,6 +125,7 @@ moon run cmd/main --target native -- release.zip --json > archive-report.json
 策略文件使用 `moonarchive-guard/v1` schema。未填写字段继承默认值；未知字段、
 不支持的 schema 和互相冲突的限制会直接报错。示例见
 [policies/strict.json](policies/strict.json)。命令行参数优先于策略文件。
+警告基线格式与 CI 流程见 [docs/baseline.md](docs/baseline.md)。
 
 GitHub Code Scanning 上传示例见 [docs/sarif.md](docs/sarif.md)。
 提取适配器的内存与 CLI 语义见 [docs/extraction.md](docs/extraction.md)。
@@ -168,7 +172,7 @@ moon test --target native --deny-warn
 moon run cmd/main --target native -- --self-test
 ```
 
-当前共有 94 个测试，内建自检还包含 20 个确定性对抗场景。测试覆盖 gzip TAR、Deflate ZIP 解码与 CRC、递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
+当前共有 102 个测试，内建自检还包含 22 个确定性对抗场景。测试覆盖警告基线、gzip TAR、Deflate ZIP 解码与 CRC、递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
 SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
@@ -186,12 +190,13 @@ tar_guard.mbt           TAR/PAX/GNU 元数据与安全校验
 archive_dispatch.mbt    ZIP/TAR 自动格式识别
 recursive_guard.mbt     递归嵌套审计与全局预算
 policy.mbt              JSON 策略 schema 与校验
+baseline.mbt            版本化警告基线、匹配与严格校验
 sarif.mbt               SARIF 2.1.0 规则与结果输出
 safe_extract.mbt        批准文件解码与内存提取适配器
 recursive_extract.mbt   内层批准文件递归展开
 gzip_guard.mbt          有界 gzip TAR 解码和封装
 crc32.mbt               ZIP/gzip 共用 IEEE CRC-32 校验
-self_check.mbt          内建对抗语料与 20 场景自检
+self_check.mbt          内建对抗语料与 22 场景自检
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
 cmd/main/rename_native.c Windows/Linux/macOS 原子不覆盖重命名
@@ -199,6 +204,7 @@ archive_guard_wbtest.mbt
 tar_guard_wbtest.mbt
 recursive_guard_wbtest.mbt
 policy_wbtest.mbt
+baseline_wbtest.mbt
 sarif_wbtest.mbt
 safe_extract_wbtest.mbt
 recursive_extract_wbtest.mbt
@@ -208,7 +214,9 @@ self_check_wbtest.mbt
 cmd/main/main_wbtest.mbt 原子提交与失败回滚测试
 policies/strict.json    严格策略示例
 docs/proposal.zh-CN.md  黑客松申报书
+docs/baseline.md        警告基线与 CI 门禁流程
 docs/landscape.md       选题去重与生态边界
+CHANGELOG.md            版本变更记录
 ```
 
 ## 非目标

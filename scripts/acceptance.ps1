@@ -39,9 +39,23 @@ try {
   Assert-LastExit "built-in self-check"
 
   Write-Host "== Invalid CLI arguments =="
+  $previousErrorActionPreference = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
   moon run cmd/main --target native -- --definitely-invalid 2>&1 | Out-Null
-  if ($LASTEXITCODE -eq 0) {
+  $invalidOptionExit = $LASTEXITCODE
+  moon run cmd/main --target native -- nonexistent.zip --strict --write-baseline _build/not-written.json 2>&1 | Out-Null
+  $conflictingBaselineExit = $LASTEXITCODE
+  moon run cmd/main --target native -- nonexistent.zip --baseline _build/missing-baseline.json 2>&1 | Out-Null
+  $missingBaselineExit = $LASTEXITCODE
+  $ErrorActionPreference = $previousErrorActionPreference
+  if ($invalidOptionExit -eq 0) {
     throw "Invalid CLI option must return a non-zero exit code"
+  }
+  if ($conflictingBaselineExit -eq 0) {
+    throw "--write-baseline with --strict must return a non-zero exit code"
+  }
+  if ($missingBaselineExit -eq 0) {
+    throw "Missing baseline file must return a non-zero exit code"
   }
 
   $Package = Get-ChildItem "_build/publish/Ljh684-moonarchive_guard-*.zip" |

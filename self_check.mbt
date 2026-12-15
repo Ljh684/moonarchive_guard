@@ -624,6 +624,37 @@ pub fn run_self_check() -> SelfCheckReport {
       "version=2.1.0+code=PATH_TRAVERSAL",
     ),
   )
+  let warning_report = inspect_archive(
+    self_check_zip("vendor/runtime.zip", b"data", 0, 4L, false),
+  )
+  let warning_baseline = Baseline::from_report(warning_report)
+  let known_warning = warning_baseline.evaluate_report(warning_report)
+  let changed_warning = warning_baseline.evaluate_report(
+    inspect_archive(
+      self_check_zip("vendor/other.zip", b"data", 0, 4L, false),
+    ),
+  )
+  cases.push(
+    self_check_bool_case(
+      "baseline-suppresses-known-warning",
+      known_warning.suppressed_warnings == 1 &&
+      known_warning.new_warnings == 0 &&
+      known_warning.blocking_findings == 0 &&
+      changed_warning.new_warnings == 1,
+      "matched=1+new=1",
+    ),
+  )
+  let blocking_baseline = Baseline::from_report(traversal_report)
+  let blocking_decision = blocking_baseline.evaluate_report(traversal_report)
+  cases.push(
+    self_check_bool_case(
+      "baseline-never-suppresses-blocking",
+      blocking_baseline.warning_count() == 0 &&
+      blocking_decision.blocking_findings > 0 &&
+      !blocking_decision.is_clean(),
+      "warnings=0+blocking>0",
+    ),
+  )
   let passed = cases.filter(item => item.passed).length()
   { cases, passed, failed: cases.length() - passed }
 }

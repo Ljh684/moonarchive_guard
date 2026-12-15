@@ -15,7 +15,7 @@ moon check --target wasm-gc --deny-warn
 
 通过标准：
 
-- Native 94/94 测试通过；
+- Native 102/102 测试通过；
 - JS 与 Wasm-GC 严格警告检查通过；
 - Native 测试覆盖临时目录中的真实原子提交与失败回滚。
 
@@ -27,7 +27,7 @@ moon package --list
 
 通过标准：
 
-- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.5.zip`；
+- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.6.zip`；
 - 包内包含核心库、CLI、策略示例、测试和文档。
 
 ## 3. CLI 与配置
@@ -35,6 +35,8 @@ moon package --list
 ```bash
 moon run cmd/main --target native -- --help
 moon run cmd/main --target native -- archive.zip --policy policies/strict.json
+moon run cmd/main --target native -- archive.zip --recursive --write-baseline moonarchive-baseline.json
+moon run cmd/main --target native -- archive.zip --recursive --strict --baseline moonarchive-baseline.json
 moon run cmd/main --target native -- archive.tar --recursive --sarif
 ```
 
@@ -94,7 +96,24 @@ moon run cmd/main --target native -- --self-test --json
 
 通过标准：
 
-- 文本输出 `passed=20 failed=0`，JSON 输出 `ok=true`；
+- 文本输出 `passed=22 failed=0`，JSON 输出 `ok=true`；
 - 覆盖安全/恶意 ZIP、TAR、gzip、多磁盘、压缩比、递归、Deflate、CRC、策略、JSON 与 SARIF；
 - 未知 CLI 参数与缺失参数值返回非零退出码；
 - GitHub Actions 在 Ubuntu、Windows 和 macOS 上执行 Native 测试及原子重命名回归。
+
+## 8. 警告基线与严格门禁
+
+```bash
+moon run cmd/main --target native -- release.zip --recursive --write-baseline moonarchive-baseline.json
+moon run cmd/main --target native -- release.zip --recursive --strict --baseline moonarchive-baseline.json
+```
+
+通过标准：
+
+- 已有 Warning 按 `code + path + count` 匹配，摘要写入 stderr，stdout 保持纯 JSON/SARIF；
+- 新 Warning 在 `--strict` 下返回退出码 `3`；
+- Blocking 不写入基线，也不会被基线豁免，仍返回退出码 `2`；
+- 安全归档才能创建基线；阻断归档不会写出基线文件；
+- 策略和基线兼容文件开头的单个 UTF-8 BOM；
+- `--strict` 或基线门禁失败时不会创建提取目录；
+- schema、未知字段、重复条目和非法 count 全部 fail closed。
