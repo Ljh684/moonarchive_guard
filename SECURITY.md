@@ -3,6 +3,9 @@
 MoonArchive Guard is a defense-in-depth preflight layer. It does not make an
 untrusted extractor safe by itself.
 
+The trust boundaries, attacker capabilities, implemented controls, and
+residual risks are documented in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+
 Please report bypasses privately to the repository owner rather than opening a
 public issue with a working exploit. Include:
 

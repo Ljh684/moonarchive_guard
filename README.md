@@ -137,6 +137,8 @@ GitHub Code Scanning 上传示例见 [docs/sarif.md](docs/sarif.md)。
 提取适配器的内存与 CLI 语义见 [docs/extraction.md](docs/extraction.md)。
 完整验收步骤见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)，复审边界回应见
 [docs/REVIEW_RESPONSE.md](docs/REVIEW_RESPONSE.md)。
+最终验收证据见 [docs/ACCEPTANCE_EVIDENCE.md](docs/ACCEPTANCE_EVIDENCE.md)，
+威胁与残余风险见 [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)。
 本轮初审整改说明见 [docs/REJECTION_RESPONSE.md](docs/REJECTION_RESPONSE.md)。
 
 ## 策略边界
@@ -224,6 +226,8 @@ policies/strict.json    严格策略示例
 docs/proposal.zh-CN.md  黑客松申报书
 docs/baseline.md        警告基线与 CI 门禁流程
 docs/policy.md          有效策略快照与覆盖规则
+docs/THREAT_MODEL.md    威胁模型与残余风险
+docs/ACCEPTANCE_EVIDENCE.md 最终验收证据与标准映射
 docs/landscape.md       选题去重与生态边界
 CHANGELOG.md            版本变更记录
 ```

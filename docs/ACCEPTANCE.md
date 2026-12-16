@@ -151,3 +151,9 @@ moon run cmd/main --target native -- --diff-policy before.json after.json --json
 - 任一限制提高，或允许类布尔开关变为 true，视为 loosened 并返回退出码 `4`；
 - 无放宽项返回 `0`，参数或策略错误返回 `1`；
 - 文本和 JSON 输出顺序稳定，适合策略评审和 CI。
+
+## 11. 最终验收证据
+
+- 完整结果与标准映射见 [ACCEPTANCE_EVIDENCE.md](ACCEPTANCE_EVIDENCE.md)；
+- 信任边界、威胁控制和残余风险见 [THREAT_MODEL.md](THREAT_MODEL.md)；
+- 跨平台 CI 在 Ubuntu、Windows、macOS 上执行 Native 测试、自检和 CLI 冒烟。
