@@ -56,7 +56,7 @@ ZIP64 路径现在仍会检查普通 EOCD 的 disk number 和 central-directory 
 
 新增 7 个针对第二次驳回意见的回归测试，包括 ZIP64 合法 `0xFFFF` 哨兵不误报。
 
-当前结果：Native 103/103 通过，内置 23 场景自检通过，JS/Wasm-GC 严格检查通过。
+当前结果：Native 107/107 通过，内置 24 场景自检通过，JS/Wasm-GC 严格检查通过。
 
 ## 验收加固：官方压缩后端迁移
 

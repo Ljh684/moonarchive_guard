@@ -2,6 +2,20 @@
 
 本项目的公开版本变更记录遵循 Apache-2.0 发布规则。
 
+## 0.1.8 - 2026-12-16
+
+### Added
+
+- 增加 `Policy::diff` 与 `PolicyChange`/`PolicyDiff` 公开 API；
+- 增加 `--diff-policy <before> <after>` 策略差异审查；
+- 任一安全限制被放宽时返回专用退出码 `4`；
+- 内建自检扩展到 24 个确定性场景。
+
+### Changed
+
+- 测试规模扩展到 107 项；
+- 策略差异支持文本和稳定 JSON 输出，并区分 tightened、loosened、unchanged。
+
 ## 0.1.7 - 2026-12-16
 
 ### Added

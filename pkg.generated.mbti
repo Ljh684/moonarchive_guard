@@ -134,9 +134,34 @@ pub(all) struct Policy {
   limits : Limits
 }
 pub fn Policy::default() -> Self
+pub fn Policy::diff(Self, Self) -> PolicyDiff
 pub fn Policy::from_json(String) -> Self raise PolicyError
 pub fn Policy::from_limits(Limits) -> Self raise PolicyError
 pub fn Policy::to_json(Self) -> String
+
+pub(all) struct PolicyChange {
+  field : String
+  before : String
+  after : String
+  direction : PolicyDirection
+}
+
+pub(all) struct PolicyDiff {
+  changes : Array[PolicyChange]
+  tightened_count : Int32
+  loosened_count : Int32
+  unchanged_count : Int32
+}
+pub fn PolicyDiff::is_loosened(Self) -> Bool
+pub fn PolicyDiff::to_json(Self) -> String
+pub fn PolicyDiff::to_text(Self) -> String
+
+pub(all) enum PolicyDirection {
+  Tightened
+  Loosened
+  Unchanged
+}
+pub fn PolicyDirection::label(Self) -> String
 
 pub(all) struct RecursiveExtractionReport {
   audit : RecursiveReport

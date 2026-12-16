@@ -15,7 +15,7 @@ moon check --target wasm-gc --deny-warn
 
 通过标准：
 
-- Native 103/103 测试通过；
+- Native 107/107 测试通过；
 - JS 与 Wasm-GC 严格警告检查通过；
 - Native 测试覆盖临时目录中的真实原子提交与失败回滚。
 
@@ -27,7 +27,7 @@ moon package --list
 
 通过标准：
 
-- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.7.zip`；
+- 生成 `_build/publish/Ljh684-moonarchive_guard-0.1.8.zip`；
 - 包内包含核心库、CLI、策略示例、测试和文档。
 
 ## 3. CLI 与配置
@@ -36,6 +36,7 @@ moon package --list
 moon run cmd/main --target native -- --help
 moon run cmd/main --target native -- archive.zip --policy policies/strict.json
 moon run cmd/main --target native -- --show-policy --policy policies/strict.json --max-entries 123 --max-depth 0
+moon run cmd/main --target native -- --diff-policy before.json after.json --json
 moon run cmd/main --target native -- archive.zip --recursive --write-baseline moonarchive-baseline.json
 moon run cmd/main --target native -- archive.zip --recursive --strict --baseline moonarchive-baseline.json
 moon run cmd/main --target native -- archive.tar --recursive --sarif
@@ -45,6 +46,7 @@ moon run cmd/main --target native -- archive.tar --recursive --sarif
 
 - `--policy` 生效且 CLI 参数可覆盖；
 - `--show-policy` 输出完整、可复用的有效策略 JSON；
+- `--diff-policy` 标记 tightened/loosened/unchanged，并在策略放宽时返回 `4`；
 - `--recursive` 执行内容嗅探与全局预算；
 - `--sarif` 输出 2.1.0 文档。
 
@@ -98,7 +100,7 @@ moon run cmd/main --target native -- --self-test --json
 
 通过标准：
 
-- 文本输出 `passed=23 failed=0`，JSON 输出 `ok=true`；
+- 文本输出 `passed=24 failed=0`，JSON 输出 `ok=true`；
 - 覆盖安全/恶意 ZIP、TAR、gzip、多磁盘、压缩比、递归、Deflate、CRC、策略、JSON 与 SARIF；
 - 未知 CLI 参数与缺失参数值返回非零退出码；
 - GitHub Actions 在 Ubuntu、Windows 和 macOS 上执行 Native 测试及原子重命名回归。
@@ -134,3 +136,18 @@ moon run cmd/main --target native -- --show-policy --policy policies/strict.json
 - 输出可保存并重新作为策略文件解析；
 - 非法预算组合返回退出码 `1`，且在读取档案前失败；
 - `--show-policy` 不与档案路径、递归、提取、SARIF、严格门禁或基线参数混用。
+
+## 10. 策略差异审查
+
+```bash
+moon run cmd/main --target native -- --diff-policy before.json after.json
+moon run cmd/main --target native -- --diff-policy before.json after.json --json
+```
+
+通过标准：
+
+- 逐项比较 17 个限制并标记 `tightened`、`loosened` 或 unchanged；
+- 条目数、大小、比例、深度等限制降低，或 `reject_nested_archives` 变为 true，视为 tightened；
+- 任一限制提高，或允许类布尔开关变为 true，视为 loosened 并返回退出码 `4`；
+- 无放宽项返回 `0`，参数或策略错误返回 `1`；
+- 文本和 JSON 输出顺序稳定，适合策略评审和 CI。

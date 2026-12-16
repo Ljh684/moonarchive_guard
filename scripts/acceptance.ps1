@@ -46,6 +46,28 @@ try {
     throw "Effective policy snapshot did not reflect merged defaults and CLI overrides"
   }
 
+  Write-Host "== Policy diff =="
+  $samePolicyJson = moon run cmd/main --target native -- --diff-policy policies/strict.json policies/strict.json --json | Out-String
+  Assert-LastExit "identical policy diff"
+  $samePolicyDiff = $samePolicyJson | ConvertFrom-Json
+  if ($samePolicyDiff.loosened -ne $false -or $samePolicyDiff.loosened_count -ne 0 -or $samePolicyDiff.unchanged_count -ne 17) {
+    throw "Identical policies must produce an unchanged diff"
+  }
+  '{"schema":"moonarchive-guard/v1"}' | Set-Content -LiteralPath "_build/policy-diff-before.json" -Encoding utf8
+  '{"schema":"moonarchive-guard/v1","max_entries":10001}' | Set-Content -LiteralPath "_build/policy-diff-after.json" -Encoding utf8
+  $previousErrorActionPreference = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  $looserPolicyJson = moon run cmd/main --target native -- --diff-policy _build/policy-diff-before.json _build/policy-diff-after.json --json | Out-String
+  $looserPolicyExit = $LASTEXITCODE
+  $ErrorActionPreference = $previousErrorActionPreference
+  if ($looserPolicyExit -ne 4) {
+    throw "Loosened policy diff must return exit code 4"
+  }
+  $looserPolicyDiff = $looserPolicyJson | ConvertFrom-Json
+  if ($looserPolicyDiff.loosened -ne $true -or $looserPolicyDiff.loosened_count -ne 1) {
+    throw "Loosened policy diff did not report the relaxed limit"
+  }
+
   Write-Host "== Invalid CLI arguments =="
   $previousErrorActionPreference = $ErrorActionPreference
   $ErrorActionPreference = "Continue"

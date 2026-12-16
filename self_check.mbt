@@ -377,6 +377,31 @@ fn self_check_effective_policy() -> Bool {
 }
 
 ///|
+fn self_check_policy_directions() -> Bool {
+  try {
+    let before = Policy::default()
+    let looser = Policy::from_limits({
+      ..Limits::default(),
+      max_entries: 10001,
+      max_nested_depth: 4,
+    })
+    let tighter = Policy::from_limits({
+      ..Limits::default(),
+      max_entries: 9999,
+      reject_nested_archives: true,
+    })
+    let loose_diff = before.diff(looser)
+    let tight_diff = before.diff(tighter)
+    loose_diff.is_loosened() &&
+    loose_diff.loosened_count == 2 &&
+    tight_diff.loosened_count == 0 &&
+    tight_diff.tightened_count == 2
+  } catch {
+    _ => false
+  }
+}
+
+///|
 fn self_check_mutation_sweep(safe_zip : Bytes, safe_tar : Bytes) -> Bool {
   let structural_offsets : ReadOnlyArray[Int] = [
     0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
@@ -629,6 +654,13 @@ pub fn run_self_check() -> SelfCheckReport {
       "effective-policy-snapshot",
       self_check_effective_policy(),
       "roundtrip=true",
+    ),
+  )
+  cases.push(
+    self_check_bool_case(
+      "policy-diff-directions",
+      self_check_policy_directions(),
+      "loosened=2+tightened=2",
     ),
   )
   let json = traversal_report.to_json()

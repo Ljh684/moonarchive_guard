@@ -55,8 +55,9 @@ MoonArchive Guard 同职责的归档安全预检引擎。本项目把“安全�
 - 加载版本化 JSON 策略，严格拒绝未知字段和无效预算组合；
 - 配置优先级固定为“命令行 > 策略文件 > 默认值”；
 - `--show-policy` 导出合并后的有效策略快照，并可重新作为策略文件复用；
+- `--diff-policy` 审查策略收紧/放宽，任一放宽项返回退出码 `4`；
 - 支持版本化警告基线，`--strict` 只拦截新增警告，Blocking 永不豁免；
-- 内建 `--self-test` 对抗语料自检，确定性地验证 23 个安全与输出场景；
+- 内建 `--self-test` 对抗语料自检，确定性地验证 24 个安全与输出场景；
 - CI 在 Windows、Linux 和 macOS 上执行 Native 测试与原子提取回归；
 - Native、JavaScript 和 Wasm-GC 后端均可编译，核心库不执行 I/O。
 
@@ -97,6 +98,7 @@ moon run cmd/main --target native -- archive.tar.gz --max-gzip-size 268435456
 moon run cmd/main --target native -- archive.zip --recursive --max-total-sniff 67108864
 moon run cmd/main --target native -- archive.zip --policy policies/strict.json
 moon run cmd/main --target native -- --show-policy --policy policies/strict.json --max-entries 123 --max-depth 0
+moon run cmd/main --target native -- --diff-policy before.json after.json --json
 moon run cmd/main --target native -- archive.zip --recursive --write-baseline moonarchive-baseline.json
 moon run cmd/main --target native -- archive.zip --recursive --strict --baseline moonarchive-baseline.json
 moon run cmd/main --target native -- archive.zip --recursive --sarif > moonarchive.sarif
@@ -117,6 +119,7 @@ moon run cmd/main --target native -- --self-test --json
 | `1` | 参数、有效策略、读取、写入或内建自检失败 |
 | `2` | 存在阻断项 |
 | `3` | `--strict` 模式下存在未写入基线的新警告 |
+| `4` | `--diff-policy` 检测到至少一个安全限制被放宽 |
 
 可用于 CI：
 
@@ -175,7 +178,7 @@ moon test --target native --deny-warn
 moon run cmd/main --target native -- --self-test
 ```
 
-当前共有 103 个测试，内建自检还包含 23 个确定性对抗场景。测试覆盖有效策略快照、警告基线、gzip TAR、Deflate ZIP 解码与 CRC、递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
+当前共有 107 个测试，内建自检还包含 24 个确定性对抗场景。测试覆盖策略差异审查、有效策略快照、警告基线、gzip TAR、Deflate ZIP 解码与 CRC、递归输出冲突、递归提取、普通/ZIP64 多磁盘回归、原子提取与回滚、安全提取、
 SARIF、JSON 策略解析、ZIP64、内容嗅探、伪装扩展名、ZIP/TAR 正常归档、
 递归 ZIP/TAR 组合、嵌套深度与全局预算、
 PAX 路径与 size 策略、路径穿越、绝对路径、
@@ -193,13 +196,14 @@ tar_guard.mbt           TAR/PAX/GNU 元数据与安全校验
 archive_dispatch.mbt    ZIP/TAR 自动格式识别
 recursive_guard.mbt     递归嵌套审计与全局预算
 policy.mbt              JSON 策略、schema 校验与有效策略快照
+policy_diff.mbt         策略收紧/放宽差异审查
 baseline.mbt            版本化警告基线、匹配与严格校验
 sarif.mbt               SARIF 2.1.0 规则与结果输出
 safe_extract.mbt        批准文件解码与内存提取适配器
 recursive_extract.mbt   内层批准文件递归展开
 gzip_guard.mbt          有界 gzip TAR 解码和封装
 crc32.mbt               ZIP/gzip 共用 IEEE CRC-32 校验
-self_check.mbt          内建对抗语料与 23 场景自检
+self_check.mbt          内建对抗语料与 24 场景自检
 path_guard.mbt          路径规范化和安全策略
 cmd/main/main.mbt       Native CLI
 cmd/main/rename_native.c Windows/Linux/macOS 原子不覆盖重命名
@@ -207,6 +211,7 @@ archive_guard_wbtest.mbt
 tar_guard_wbtest.mbt
 recursive_guard_wbtest.mbt
 policy_wbtest.mbt
+policy_diff_wbtest.mbt
 baseline_wbtest.mbt
 sarif_wbtest.mbt
 safe_extract_wbtest.mbt

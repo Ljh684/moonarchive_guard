@@ -38,6 +38,10 @@ overrides intentionally take precedence over a policy file. `--show-policy`
 exports the complete merged policy and validates the final relationship
 constraints before any archive analysis starts.
 
+`--diff-policy` compares two validated policies from the security-boundary view.
+It labels every changed limit as tightened or loosened and exits with code `4`
+when any limit is loosened, so CI can reject a weakened security baseline.
+
 Warning baselines use the strict `moonarchive-guard-baseline/v1` schema and match
 warning counts by code and path. Blocking findings are never stored in a baseline
 and cannot be suppressed by `--baseline`; creating a baseline requires a safe

@@ -25,6 +25,7 @@ fn usage() -> String {
     #|  --baseline <file>       Allow matching known warnings under --strict
     #|  --write-baseline <file> Save current warnings as a reusable baseline
     #|  --show-policy           Print effective JSON policy after all overrides
+    #|  --diff-policy <a> <b>   Compare policies; exit 4 when a limit is loosened
     #|  --strict                Treat warnings as a failing result
     #|  --self-test             Run deterministic built-in security checks
     #|  --help                  Show this help
@@ -333,6 +334,81 @@ fn write_baseline_to_file(
 }
 
 ///|
+fn load_policy_file(
+  path : String,
+  label : String
+) -> @guard.Policy? {
+  let text = @fs.read_file_to_string(path, encoding="utf8") catch {
+    error => {
+      let message = match error {
+        IOError(text) => text
+      }
+      eprintln("Cannot read " + label + " policy: " + message)
+      return None
+    }
+  }
+  let policy = @guard.Policy::from_json(text) catch {
+    @guard.PolicyError(message) => {
+      eprintln("Invalid " + label + " policy: " + message)
+      return None
+    }
+  }
+  Some(policy)
+}
+
+///|
+fn run_policy_diff(args : Array[String]) -> Unit {
+  let mut before_path = ""
+  let mut after_path = ""
+  let mut json = false
+  let mut valid = true
+  let mut index = 1
+  while index < args.length() {
+    let arg = args[index]
+    if arg == "--diff-policy" {
+      if before_path != "" || index + 2 >= args.length() {
+        eprintln("Usage: --diff-policy <before.json> <after.json> [--json]")
+        valid = false
+        break
+      }
+      before_path = args[index + 1]
+      after_path = args[index + 2]
+      index = index + 3
+    } else if arg == "--json" {
+      json = true
+      index = index + 1
+    } else {
+      eprintln("Unexpected argument with --diff-policy: " + arg)
+      valid = false
+      break
+    }
+  }
+  if !valid || before_path == "" || after_path == "" {
+    exit_process(1)
+    return
+  }
+  let before = match load_policy_file(before_path, "before") {
+    Some(value) => value
+    None => {
+      exit_process(1)
+      return
+    }
+  }
+  let after = match load_policy_file(after_path, "after") {
+    Some(value) => value
+    None => {
+      exit_process(1)
+      return
+    }
+  }
+  let diff = before.diff(after)
+  println(if json { diff.to_json() } else { diff.to_text() })
+  if diff.is_loosened() {
+    exit_process(4)
+  }
+}
+
+///|
 fn main {
   let args = @env.args()
   if args.length() < 2 {
@@ -368,6 +444,16 @@ fn main {
     if !report.is_ok() {
       exit_process(1)
     }
+    return
+  }
+  let mut diff_policy_requested = false
+  for arg in args {
+    if arg == "--diff-policy" {
+      diff_policy_requested = true
+    }
+  }
+  if diff_policy_requested {
+    run_policy_diff(args)
     return
   }
   let mut path = ""

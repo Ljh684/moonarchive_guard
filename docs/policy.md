@@ -52,3 +52,38 @@ moon run cmd/main --target native -- \
 
 导出的完整策略包含所有继承默认值，因此不会依赖隐含配置；适合写入 CI artifact、
 代码评审记录或发布证据包。
+
+## 策略差异审查
+
+```bash
+moon run cmd/main --target native -- \
+  --diff-policy before.json after.json
+
+moon run cmd/main --target native -- \
+  --diff-policy before.json after.json --json
+```
+
+`--diff-policy` 按安全边界逐项比较 17 个限制：
+
+- 条目数、大小、路径长度、深度、压缩比和解压上限降低为 `tightened`，升高为 `loosened`；
+- `allow_symlinks`、`allow_hardlinks`、`allow_encrypted_entries` 变为 `true` 为 `loosened`；
+- `reject_nested_archives` 变为 `true` 为 `tightened`。
+
+退出码：
+
+| 退出码 | 含义 |
+|---:|---|
+| `0` | 策略仅相同或收紧，没有放宽项 |
+| `4` | 至少一个限制被放宽，需人工审查 |
+| `1` | 参数、文件或策略格式错误 |
+
+文本输出示例：
+
+```text
+Policy diff: LOOSENED
+tightened=1 loosened=1 unchanged=15
+LOOSENED max_entries: 10000 -> 10001
+TIGHTENED max_nested_depth: 3 -> 2
+```
+
+`--diff-policy` 是独立审查模式，不能与档案检查、策略覆盖或 `--show-policy` 混用。
